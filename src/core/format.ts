@@ -17,3 +17,11 @@ export function formatDuration(ms: number): string {
   const rest = minutes % 60;
   return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
+
+/** "4 min 30 sec", for the score's working, where rounding would mislead. */
+export function formatExact(ms: number): string {
+  const seconds = Math.round(Math.max(0, ms) / 1000);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) return `${seconds} sec`;
+  return seconds % 60 === 0 ? `${minutes} min` : `${minutes} min ${seconds % 60} sec`;
+}

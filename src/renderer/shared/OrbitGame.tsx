@@ -108,7 +108,7 @@ export function OrbitGame({ size, practice = false, onFinish }: OrbitGameProps) 
     >
       <p className="orbit-instruction">{instruction}</p>
       <Halo size={size} tone="quiet" breathing={false}>
-        {!done && <Target key={game.index} game={game} size={size} filled={!still || filled} outcome={showing} />}
+        {!done && <Target key={game.index} game={game} size={size} filled={!still || filled || showing === 'hit'} outcome={showing} />}
         {!still && !done && (
           <div ref={pearl} className="orbit-arm" data-outcome={showing ?? ''}>
             <span className="orbit-pearl" />

@@ -736,6 +736,10 @@ select {
   min-width: 0;
 }
 
+.history-date {
+  white-space: nowrap;
+}
+
 .history-goal > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -839,7 +843,8 @@ select {
   }
 
   .history-row {
-    grid-template-columns: 84px 1fr auto;
-    gap: 10px;
+    grid-template-columns: 92px 1fr auto;
+    gap: 12px;
+    font-size: 15px;
   }
 }

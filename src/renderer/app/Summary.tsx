@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { formatDuration } from '../../core/format';
+import { formatDuration, formatExact } from '../../core/format';
 import { insight } from '../../core/insight';
 import { computeScore, type ScoreResult } from '../../core/score';
 import { config } from '../../shared/config';
@@ -20,7 +20,7 @@ interface SummaryProps {
 
 /** The score, understood in five seconds. The working is one tap away. */
 export function Summary({ record, unsaved = false, reveal = false, onEdit, onDone }: SummaryProps) {
-  const ring = useRingSize(window.innerHeight < 680 ? 0.37 : 0.45);
+  const ring = useRingSize(!onDone ? 0.36 : window.innerHeight < 680 ? 0.37 : 0.45);
   const [open, setOpen] = useState(false);
   const details = useId();
   const result = computeScore(record);
@@ -114,11 +114,11 @@ function Working({ record, result }: { record: SessionRecord; result: ScoreResul
       <dl>
         <div>
           <dt>Active study time</dt>
-          <dd>{formatDuration(record.activeMs)}</dd>
+          <dd>{formatExact(record.activeMs)}</dd>
         </div>
         <div>
           <dt>Usable camera time</dt>
-          <dd>{formatDuration(record.observedMs)}</dd>
+          <dd>{formatExact(record.observedMs)}</dd>
         </div>
         <div>
           <dt>Camera coverage</dt>
@@ -126,7 +126,7 @@ function Working({ record, result }: { record: SessionRecord; result: ScoreResul
         </div>
         <div>
           <dt>Time in flagged blocks</dt>
-          <dd>{formatDuration(record.flaggedMs)}</dd>
+          <dd>{formatExact(record.flaggedMs)}</dd>
         </div>
       </dl>
       <p>
