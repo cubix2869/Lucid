@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest';
+import { DrowsinessDetector } from '../src/core/detector';
+import {
+  closedPose,
+  poseToSample,
+  restingPose,
+  simulatedBaseline,
+  type Pose,
+} from '../src/core/simulation';
+import type { Cue } from '../src/core/types';
+
+/** Feeds poses at a steady frame rate and collects the cues. */
+class Rig {
+  t = 0;
+  cues: Cue[] = [];
+  detector = new DrowsinessDetector(simulatedBaseline);
+  constructor(readonly frameMs = 100) {
+    this.hold(5_000);
+  }
+  hold(ms: number, pose: Partial<Pose> = {}): this {
+    const end = this.t + ms;
+    for (; this.t < end; this.t += this.frameMs) {
+      const sample = poseToSample(this.t, { ...restingPose, ...pose });
+      this.cues.push(...this.detector.step(sample).cues);
+    }
+    return this;
+  }
+  /** Time passes without any frames. */
+  silence(ms: number): this {
+    this.t += ms;
+    return this;
+  }
+  standard(): Cue[] {
+    return this.cues.filter((c) => c.level === 'standard');
+  }
+  quiet(): Cue[] {
+    return this.cues.filter((c) => c.level === 'quiet');
+  }
+}
+
+describe('ordinary behaviour stays silent', () => {
+  it('ignores normal blinks', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 40; i++) rig.hold(2_500).hold(200, closedPose);
+    expect(rig.cues).toEqual([]);
+    expect(rig.detector.episodes).toEqual([]);
+  });
+
+  it('ignores a long wink with either eye', () => {
+    const rig = new Rig().hold(4_000, { left: 0.15, blink: 0.4 }).hold(2_000).hold(4_000, { right: 0.15, blink: 0.4 });
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('ignores a stretch, which turns and moves the head', () => {
+    const rig = new Rig().hold(1_500, { yaw: 24, drop: -0.2, pitchDown: -20 }).hold(800, { quality: 'no-face' }).hold(3_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('ignores a glance down, short or long', () => {
+    const lowered = { left: 0.42, right: 0.4, blink: 0.4 };
+    const rig = new Rig().hold(1_000, lowered).hold(3_000).hold(10_000, lowered).hold(3_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('counts lowered lids as unknown, not as alert time', () => {
+    const rig = new Rig();
+    const before = rig.detector.observed.at(-1)!.end;
+    rig.hold(10_000, { left: 0.42, right: 0.4, blink: 0.4 });
+    expect(rig.detector.observed.at(-1)!.end - before).toBeLessThan(350);
+  });
+});
+
+describe('long closure', () => {
+  it('gives one cue after two seconds of confident closure', () => {
+    const rig = new Rig().hold(2_100, closedPose).hold(4_000);
+    expect(rig.standard()).toHaveLength(1);
+    expect(rig.standard()[0]!.kind).toBe('long-closure');
+    expect(rig.detector.episodes).toHaveLength(1);
+  });
+
+  it('does not repeat while the eyes stay closed, and records the whole closure', () => {
+    const rig = new Rig().hold(20_000, closedPose);
+    expect(rig.standard()).toHaveLength(1);
+    const [interval] = rig.detector.episodes[0]!.intervals;
+    expect(rig.detector.episodes[0]!.intervals).toHaveLength(1);
+    expect(interval!.end - interval!.start).toBeGreaterThan(19_000);
+  });
+
+  it('stays silent just below the threshold', () => {
+    expect(new Rig().hold(1_700, closedPose).hold(4_000).cues).toEqual([]);
+  });
+
+  it('sends the quiet cue only after 2.4 seconds', () => {
+    expect(new Rig().hold(2_200, closedPose).hold(4_000).quiet()).toHaveLength(0);
+    expect(new Rig().hold(2_800, closedPose).hold(4_000).quiet()).toHaveLength(1);
+  });
+
+  it('uses hysteresis, so a flicker between the thresholds does not split a closure', () => {
+    const rig = new Rig().hold(900, closedPose).hold(300, { left: 0.6, right: 0.6 }).hold(900, closedPose);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('merges cues until the eyes have been open and steady again', () => {
+    const rig = new Rig().hold(2_500, closedPose).hold(1_000).hold(2_500, closedPose).hold(1_000);
+    expect(rig.detector.episodes).toHaveLength(1);
+    expect(rig.detector.episodes[0]!.intervals).toHaveLength(2);
+    rig.hold(5_000).hold(2_500, closedPose).hold(1_000);
+    expect(rig.detector.episodes).toHaveLength(2);
+    expect(rig.standard()).toHaveLength(2);
+  });
+
+  it('behaves the same at 8 and 12 frames per second', () => {
+    for (const frameMs of [1000 / 8, 1000 / 12]) {
+      expect(new Rig(frameMs).hold(2_200, closedPose).hold(4_000).standard()).toHaveLength(1);
+      expect(new Rig(frameMs).hold(1_500, closedPose).hold(4_000).standard()).toHaveLength(0);
+    }
+  });
+});
+
+describe('repeated closures', () => {
+  it('gives a cue for three distinct slow closures within 35 seconds', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 3; i++) rig.hold(900, closedPose).hold(8_000);
+    expect(rig.standard().map((c) => c.kind)).toEqual(['repeated-closures']);
+    // Only the closure that completed the pattern is flagged.
+    expect(rig.detector.episodes[0]!.intervals).toHaveLength(1);
+  });
+
+  it('does not count closures spread beyond the window', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 5; i++) rig.hold(900, closedPose).hold(19_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('needs reopening between closures', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 3; i++) rig.hold(500, closedPose).hold(200, { left: 0.6, right: 0.6, blink: 0.5 });
+    rig.hold(4_000);
+    expect(rig.standard().filter((c) => c.kind === 'repeated-closures')).toEqual([]);
+  });
+
+  it('needs four closures for the quiet cue, without adding an episode', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 4; i++) rig.hold(900, closedPose).hold(5_000);
+    expect(rig.quiet()).toHaveLength(1);
+    expect(rig.detector.episodes).toHaveLength(1);
+  });
+});
+
+describe('head position', () => {
+  const dipped = { drop: 0.28, pitchDown: 18 };
+
+  it('is silent for a long dip alone', () => {
+    const rig = new Rig().hold(60_000, dipped);
+    expect(rig.cues).toEqual([]);
+    expect(rig.detector.episodes).toEqual([]);
+  });
+
+  it('qualifies when a slow closure supports a sustained dip', () => {
+    const rig = new Rig().hold(8_000, dipped).hold(900, { ...closedPose, ...dipped }).hold(8_000, dipped);
+    expect(rig.standard().map((c) => c.kind)).toEqual(['head-dip']);
+  });
+
+  it('ignores a slow closure from more than 20 seconds ago', () => {
+    const rig = new Rig().hold(900, closedPose).hold(15_000).hold(20_000, dipped);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('needs both the drop and the tilt', () => {
+    const lowOnly = { drop: 0.3, pitchDown: 4 };
+    const rig = new Rig().hold(8_000, lowOnly).hold(900, { ...closedPose, ...lowOnly }).hold(20_000, lowOnly);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('is ignored while writing on paper', () => {
+    const rig = new Rig();
+    rig.detector.setWriting(true);
+    rig.hold(8_000, dipped).hold(900, { ...closedPose, ...dipped }).hold(20_000, dipped);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('still notices a confident closure at a usable angle while writing', () => {
+    const rig = new Rig();
+    rig.detector.setWriting(true);
+    rig.hold(2_300, closedPose).hold(1_000);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('treats eyes at a steep angle as unknown', () => {
+    const rig = new Rig().hold(10_000, { ...closedPose, pitchDown: 40, drop: 0.5 });
+    expect(rig.cues).toEqual([]);
+  });
+});
+
+describe('unknown data never becomes a closure', () => {
+  it.each(['no-face', 'poor-light', 'frozen'] as const)('%s', (quality) => {
+    const rig = new Rig().hold(1_000, closedPose).hold(30_000, { ...closedPose, quality }).hold(5_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('does not bridge a stalled stream', () => {
+    const rig = new Rig().hold(1_000, closedPose).silence(1_200).hold(1_000, closedPose).hold(4_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('bridges a gap of up to 350 ms only', () => {
+    expect(new Rig().hold(1_000, closedPose).silence(200).hold(1_000, closedPose).standard()).toHaveLength(1);
+    expect(new Rig().hold(1_000, closedPose).silence(400).hold(1_000, closedPose).standard()).toHaveLength(0);
+  });
+
+  it('breaks on an abrupt head turn', () => {
+    const rig = new Rig().hold(1_000, closedPose).hold(200, { ...closedPose, yaw: 55 }).hold(300, closedPose);
+    rig.hold(5_000, { yaw: 55, ...closedPose }).hold(4_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('needs stable tracking again after a loss', () => {
+    const rig = new Rig().hold(5_000, { quality: 'no-face' }).hold(500).hold(2_500, closedPose);
+    expect(rig.cues).toEqual([]);
+    rig.hold(5_000).hold(2_500, closedPose);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('clears older candidates after a sustained loss', () => {
+    const rig = new Rig().hold(900, closedPose).hold(3_000).hold(900, closedPose).hold(3_000);
+    rig.hold(5_000, { quality: 'no-face' }).hold(4_000).hold(900, closedPose).hold(3_000);
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('ignores repeated and backwards timestamps', () => {
+    const rig = new Rig();
+    rig.hold(1_000, closedPose);
+    for (let i = 0; i < 50; i++) rig.detector.step(poseToSample(rig.t - 500, { ...restingPose, ...closedPose }));
+    expect(rig.detector.episodes).toEqual([]);
+  });
+
+  it('reports a sustained change of viewpoint instead of adapting to it', () => {
+    const rig = new Rig();
+    for (let i = 0; i < 300; i++, rig.t += 100) {
+      rig.detector.step({ ...poseToSample(rig.t, restingPose), faceHeight: 90 });
+    }
+    expect(rig.detector.status(rig.t)).toBe('view-changed');
+    rig.hold(5_000);
+    expect(rig.detector.status(rig.t)).toBe('watching');
+  });
+});
+
+describe('reset', () => {
+  it('drops pending evidence but keeps the record', () => {
+    const rig = new Rig().hold(2_200, closedPose).hold(4_000).hold(900, closedPose).hold(2_000).hold(900, closedPose);
+    rig.detector.reset();
+    rig.hold(4_000).hold(900, closedPose).hold(3_000);
+    expect(rig.detector.episodes).toHaveLength(1);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('does not count eyes that were already closed', () => {
+    const rig = new Rig();
+    rig.detector.reset();
+    rig.hold(10_000, closedPose);
+    expect(rig.cues).toEqual([]);
+  });
+});
