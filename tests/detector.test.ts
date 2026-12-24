@@ -62,6 +62,26 @@ describe('ordinary behaviour stays silent', () => {
     expect(rig.cues).toEqual([]);
   });
 
+  it('ignores a glance down that begins with a blink, or has blinks in it', () => {
+    const lowered = { left: 0.42, right: 0.4, blink: 0.4 };
+    const rig = new Rig();
+    for (let i = 0; i < 4; i++) rig.hold(250, closedPose).hold(4_000, lowered);
+    rig.hold(3_000);
+    expect(rig.cues).toEqual([]);
+    expect(rig.detector.episodes).toEqual([]);
+  });
+
+  it('still notices eyes that shut during a glance down', () => {
+    const lowered = { left: 0.42, right: 0.4, blink: 0.4 };
+    const rig = new Rig().hold(1_000, lowered).hold(2_300, closedPose).hold(3_000);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('recognizes shut eyes at a tilted angle from the two signals together', () => {
+    const rig = new Rig().hold(2_300, { left: 0.27, right: 0.31, blink: 0.44 }).hold(3_000);
+    expect(rig.standard()).toHaveLength(1);
+  });
+
   it('counts lowered lids as unknown, not as alert time', () => {
     const rig = new Rig();
     const before = rig.detector.observed.at(-1)!.end;
@@ -96,7 +116,7 @@ describe('long closure', () => {
   });
 
   it('uses hysteresis, so a flicker between the thresholds does not split a closure', () => {
-    const rig = new Rig().hold(900, closedPose).hold(300, { left: 0.6, right: 0.6 }).hold(900, closedPose);
+    const rig = new Rig().hold(900, closedPose).hold(300, { left: 0.6, right: 0.6, blink: 0.5 }).hold(900, closedPose);
     expect(rig.standard()).toHaveLength(1);
   });
 

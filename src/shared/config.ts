@@ -62,13 +62,17 @@ export const config = {
     /** Both must rise above this to confirm that the eyes reopened. */
     openAbove: 0.68,
     /**
-     * Looking down also lowers the upper lids, to roughly 0.35 to 0.50 of the
-     * open ratio in tests with the bundled model. So a closure must also have
-     * a high blink score from the model, or a ratio too low for a glance down.
-     * Low ratios with neither count as unknown.
+     * Looking down also lowers the upper lids, to roughly 0.35 to 0.55 of the
+     * open ratio in tests with the bundled model, so a low ratio alone proves
+     * nothing. The model's blink score separates the two: in those tests it
+     * stayed near or below the ratio in a glance down, and rose well above it
+     * when the eyes were shut. A closure needs either a high score or a score
+     * that exceeds the larger ratio by a margin. It must keep that evidence
+     * while it lasts, since many glances down begin with a blink. Low ratios
+     * without it count as unknown.
      */
-    blinkScoreMin: 0.5,
-    deepCloseBelow: 0.3,
+    startClosure: { blinkScore: 0.5, margin: 0.08 },
+    holdClosure: { blinkScore: 0.45, margin: 0.02 },
     medianWindow: 3,
     /** A continuous bilateral closure of this length is a strong cue. */
     longClosureMs: 1_800,

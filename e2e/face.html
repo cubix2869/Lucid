@@ -33,9 +33,9 @@
     Math.max(0, Math.min(1, (t - from) / edge, (to - t) / edge));
 
   window.frameAt = (t) => {
-    const blinks = [3, 8.2, 13, 26, 30.5, 45, 48.4].map((at) => during(t, at, at + 0.26, 0.08));
+    const blinks = [3, 8.2, 13, 26, 30.5, 33.1, 35.4, 45, 48.4].map((at) => during(t, at, at + 0.26, 0.08));
     const closed = Math.max(...blinks, during(t, 20, 22.8)); // The one long closure.
-    const glance = during(t, 33, 38, 0.25); // Lids lowered over notes.
+    const glance = during(t, 33, 38, 0.25); // Over notes, with two blinks.
     const away = during(t, 40, 43, 0.05); // Out of the picture.
     const lids = Math.max(closed, 0);
     for (const side of ['L', 'R']) {

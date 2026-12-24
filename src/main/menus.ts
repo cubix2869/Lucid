@@ -113,6 +113,7 @@ export function promptMenu(send: (command: Command) => void, promptId: number, w
 export class SessionTray {
   private tray: Tray | null = null;
   private signature = '';
+  private title = '';
 
   constructor(private readonly actions: MenuActions) {}
 
@@ -121,6 +122,7 @@ export class SessionTray {
       this.tray?.destroy();
       this.tray = null;
       this.signature = '';
+      this.title = '';
       return;
     }
     if (!this.tray) {
@@ -130,7 +132,9 @@ export class SessionTray {
       this.tray.setToolTip('Lucid');
     }
     const time = formatClock(s.activeMs);
-    this.tray.setTitle(s.phase === 'paused' ? `${time} paused` : time, { fontType: 'monospacedDigit' });
+    const title = s.phase === 'paused' ? `${time} paused` : time;
+    if (title !== this.title) this.tray.setTitle(title, { fontType: 'monospacedDigit' });
+    this.title = title;
 
     // Rebuilding would close an open menu, so do it only when an item changes.
     const signature = JSON.stringify([s.phase, s.camera.status, s.writing, s.muted]);

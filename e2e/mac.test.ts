@@ -53,6 +53,14 @@ it.runIf(process.platform === 'darwin').each([
     await lucid.until((s) => s.prompt?.surface === 'panel');
     await wait(600);
     shoot('prompt');
+    const place = await lucid.app.evaluate(({ BrowserWindow, screen }) => ({
+      panel: BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid prompt')!.getBounds(),
+      area: screen.getPrimaryDisplay().workArea,
+    }));
+    console.log(`Over ${name}:`, place);
+    expect(place.panel).toMatchObject({ width: 310, height: 150 });
+    expect(place.panel.x + place.panel.width).toBe(place.area.x + place.area.width - 16);
+    expect(place.panel.y).toBeGreaterThanOrEqual(place.area.y);
     expect(frontmost()).toBe(readerPid);
     expect(await reader.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow() !== null)).toBe(true);
     await readerPage.focus('textarea');

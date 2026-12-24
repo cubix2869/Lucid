@@ -67,6 +67,7 @@ export class DrowsinessDetector {
 
   private windowLeft: number[] = [];
   private windowRight: number[] = [];
+  private windowBlink: number[] = [];
   private previous: FaceSample | null = null;
   private lastTime = -Infinity;
   private lastUsable: number | null = null;
@@ -175,6 +176,7 @@ export class DrowsinessDetector {
     const reject = (reason: UnusableReason): Reading => {
       this.windowLeft = [];
       this.windowRight = [];
+      this.windowBlink = [];
       return { ...reading, reason };
     };
 
@@ -213,19 +215,17 @@ export class DrowsinessDetector {
     reading.ratioLeft = push(this.windowLeft, s.earLeft / baseline.earLeft);
     reading.ratioRight = push(this.windowRight, s.earRight / baseline.earRight);
 
-    // Lowered lids with weak evidence of closure are most likely a glance
-    // down. Inside a confirmed closure the hysteresis band applies instead.
-    const lidsLow = reading.ratioLeft < eye.closeBelow && reading.ratioRight < eye.closeBelow;
-    if (lidsLow && !this.closure && !this.looksClosed(reading, s)) {
+    const blink = push(this.windowBlink, (s.blinkLeft + s.blinkRight) / 2);
+
+    // Lowered lids without the model's agreement are most likely a glance down.
+    const widest = Math.max(reading.ratioLeft, reading.ratioRight);
+    const lidsLow = widest < (this.closure ? eye.openAbove : eye.closeBelow);
+    const needed = this.closure ? eye.holdClosure : eye.startClosure;
+    if (lidsLow && blink < needed.blinkScore && blink - widest < needed.margin) {
       return { ...reading, reason: 'lids-lowered' };
     }
     reading.usable = true;
     return reading;
-  }
-
-  private looksClosed(r: Reading, s: FaceSample): boolean {
-    const deep = Math.max(r.ratioLeft, r.ratioRight) < eye.deepCloseBelow;
-    return deep || (s.blinkLeft + s.blinkRight) / 2 >= eye.blinkScoreMin;
   }
 
   private updateView(s: FaceSample): void {
@@ -379,6 +379,7 @@ export class DrowsinessDetector {
     this.usableSince = null;
     this.windowLeft = [];
     this.windowRight = [];
+    this.windowBlink = [];
   }
 
   private unsettle(): void {

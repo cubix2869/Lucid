@@ -147,26 +147,35 @@ async function listCameras(): Promise<CameraDevice[]> {
     .map((d) => ({ id: d.deviceId, label: d.label || 'Camera' }));
 }
 
+/**
+ * Thins frames to a target rate on average. Cameras slow down in dim light, and
+ * a minimum distance between frames would then drop every second one.
+ */
+function pacer(fps: number): (now: number) => boolean {
+  const interval = 1000 / fps;
+  let next = 0;
+  return (now) => {
+    // The small allowance absorbs jitter in arrival times.
+    if (now < next - 8) return false;
+    // After a delay the schedule restarts from now, without a burst.
+    next = Math.max(next + interval, now);
+    return true;
+  };
+}
+
 /** Returns when the track ends. Frames that arrive during inference are dropped. */
 async function processFrames(track: MediaStreamTrack): Promise<void> {
   const processor = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 });
   reader = processor.readable.getReader();
-  let lastInference = -Infinity;
-  let lastPreview = -Infinity;
+  const inferenceDue = pacer(c.inferenceFps);
+  const previewDue = pacer(c.previewFps);
   while (!stopped && reader) {
     const { value: frame, done } = await reader.read();
     if (done || !frame) return;
     try {
       const now = performance.now();
-      // The small allowance absorbs jitter around multiples of the frame time.
-      if (inferenceOn && now - lastInference >= 1000 / c.inferenceFps - 8) {
-        lastInference = now;
-        analyze(frame, now);
-      }
-      if (previewOn && previewPort && now - lastPreview >= 1000 / c.previewFps - 8) {
-        lastPreview = now;
-        sendPreview(frame);
-      }
+      if (inferenceOn && inferenceDue(now)) analyze(frame, now);
+      if (previewOn && previewPort && previewDue(now)) sendPreview(frame);
     } finally {
       frame.close();
     }
