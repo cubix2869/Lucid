@@ -1,0 +1,277 @@
+import { FaceLandmarker, type FaceLandmarkerResult } from '@mediapipe/tasks-vision';
+import { eyeAspectRatio, faceBox, headAngles, LEFT_EYE, RIGHT_EYE } from '../../core/geometry';
+import type { FaceSample } from '../../core/types';
+import { config } from '../../shared/config';
+import { PREVIEW_MESSAGE, type CaptureOptions, type PreviewFrame } from '../../shared/ipc';
+import type { CameraDevice, CameraError } from '../../shared/types';
+
+/**
+ * The camera page. It opens the camera, runs the face model, and sends a dozen
+ * numbers per frame to the main process. Images and landmarks stay in this
+ * process's memory and are overwritten by the next frame.
+ *
+ * Frames come from the track itself rather than from a <video> element or
+ * requestAnimationFrame, so the rate does not depend on any window being
+ * visible.
+ */
+
+const c = config.capture;
+let stream: MediaStream | null = null;
+let landmarker: FaceLandmarker | null = null;
+let reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
+let stopped = false;
+let previewOn = false;
+let inferenceOn = true;
+let drawEyes = false;
+let previewPort: MessagePort | null = null;
+let lastResult: FaceLandmarkerResult | null = null;
+
+const canvas = (width: number, height: number, willReadFrequently: boolean): OffscreenCanvasRenderingContext2D =>
+  new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently, alpha: false })!;
+const frameContext = canvas(c.width, c.height, false);
+const previewContext = canvas(c.previewWidth, c.previewHeight, true);
+/** Left half: the whole picture, small. Right half: raw pixels at the centre. */
+const probeContext = canvas(64, 24, true);
+
+class CameraFailure extends Error {
+  constructor(readonly reason: CameraError) {
+    super(reason);
+  }
+}
+
+window.addEventListener('message', (event) => {
+  if (event.source !== window || event.data !== PREVIEW_MESSAGE) return;
+  previewPort?.close();
+  previewPort = event.ports[0] ?? null;
+});
+window.capture.onPreview((on) => (previewOn = on));
+window.capture.onInference((on) => (inferenceOn = on));
+window.capture.onStop(() => {
+  stop();
+  window.capture.send({ type: 'stopped' });
+});
+window.capture.onStart((options) => {
+  run(options).catch((error: unknown) => {
+    const reason = error instanceof CameraFailure ? error.reason : 'model';
+    if (reason === 'model') console.error(error);
+    if (!stopped) window.capture.send({ type: 'failed', error: reason });
+    stop();
+  });
+});
+window.capture.ready();
+
+function stop(): void {
+  stopped = true;
+  void reader?.cancel().catch(() => {});
+  reader = null;
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
+  previewPort?.close();
+  previewPort = null;
+  landmarker?.close();
+  landmarker = null;
+  lastResult = null;
+}
+
+async function run(options: CaptureOptions): Promise<void> {
+  previewOn = options.preview;
+  drawEyes = options.drawEyes;
+  const model = loadModel();
+  model.catch(() => {}); // Reported below, after the camera's own result.
+  const opened = await openCamera(options.deviceId);
+  if (stopped) return opened.getTracks().forEach((track) => track.stop());
+  stream = opened;
+  const track = opened.getVideoTracks()[0];
+  if (!track) throw new CameraFailure('not-found');
+
+  const loaded = await model;
+  if (stopped) return loaded.close();
+  landmarker = loaded;
+  window.capture.send({ type: 'started', devices: await listCameras() });
+  navigator.mediaDevices.ondevicechange = async () => {
+    if (!stopped) window.capture.send({ type: 'started', devices: await listCameras() });
+  };
+  await processFrames(track);
+  if (!stopped) throw new CameraFailure('disconnected');
+}
+
+async function loadModel(): Promise<FaceLandmarker> {
+  const base = new URL('mediapipe/', window.location.href).href;
+  return FaceLandmarker.createFromOptions(
+    {
+      wasmLoaderPath: `${base}vision_wasm_internal.js`,
+      wasmBinaryPath: `${base}vision_wasm_internal.wasm`,
+      crossOriginStorage: false,
+    },
+    {
+      // Ten frames per second is a light load for the CPU, and results do not
+      // vary with the graphics driver.
+      baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'CPU' },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+    },
+  );
+}
+
+async function openCamera(deviceId: string | null): Promise<MediaStream> {
+  const video: MediaTrackConstraints = {
+    width: { ideal: c.width },
+    height: { ideal: c.height },
+    frameRate: { ideal: 30, max: 30 },
+  };
+  const open = (extra: MediaTrackConstraints): Promise<MediaStream> =>
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { ...video, ...extra } });
+  try {
+    try {
+      return await open(deviceId ? { deviceId: { exact: deviceId } } : {});
+    } catch (error) {
+      // The chosen camera is unplugged. Use the default one instead.
+      const name = error instanceof DOMException ? error.name : '';
+      if (deviceId && (name === 'OverconstrainedError' || name === 'NotFoundError')) return await open({});
+      throw error;
+    }
+  } catch (error) {
+    const name = error instanceof DOMException ? error.name : '';
+    if (name === 'NotAllowedError' || name === 'SecurityError') throw new CameraFailure('denied');
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') throw new CameraFailure('not-found');
+    throw new CameraFailure('busy');
+  }
+}
+
+async function listCameras(): Promise<CameraDevice[]> {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices
+    .filter((d) => d.kind === 'videoinput' && d.deviceId !== '')
+    .map((d) => ({ id: d.deviceId, label: d.label || 'Camera' }));
+}
+
+/** Returns when the track ends. Frames that arrive during inference are dropped. */
+async function processFrames(track: MediaStreamTrack): Promise<void> {
+  const processor = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 });
+  reader = processor.readable.getReader();
+  let lastInference = -Infinity;
+  let lastPreview = -Infinity;
+  while (!stopped && reader) {
+    const { value: frame, done } = await reader.read();
+    if (done || !frame) return;
+    try {
+      const now = performance.now();
+      // The small allowance absorbs jitter around multiples of the frame time.
+      if (inferenceOn && now - lastInference >= 1000 / c.inferenceFps - 8) {
+        lastInference = now;
+        analyze(frame, now);
+      }
+      if (previewOn && previewPort && now - lastPreview >= 1000 / c.previewFps - 8) {
+        lastPreview = now;
+        sendPreview(frame);
+      }
+    } finally {
+      frame.close();
+    }
+  }
+}
+
+function analyze(frame: VideoFrame, t: number): void {
+  // Keep the camera's own proportions, so that pixel distances stay true.
+  const width = c.width;
+  const height = Math.round((width * frame.displayHeight) / frame.displayWidth);
+  const target = frameContext.canvas;
+  if (target.height !== height) target.height = height;
+  frameContext.drawImage(frame, 0, 0, width, height);
+
+  const empty: FaceSample = {
+    t,
+    quality: 'no-face',
+    earLeft: NaN,
+    earRight: NaN,
+    blinkLeft: NaN,
+    blinkRight: NaN,
+    pitch: NaN,
+    yaw: NaN,
+    faceHeight: NaN,
+    centerX: NaN,
+    centerY: NaN,
+  };
+  const picture = probe(frame, t);
+  const started = performance.now();
+  const result = landmarker!.detectForVideo(target, t);
+  const inferenceMs = performance.now() - started;
+  lastResult = drawEyes ? result : null;
+
+  const points = result.faceLandmarks[0];
+  const matrix = result.facialTransformationMatrixes[0];
+  const shapes = result.faceBlendshapes[0]?.categories;
+  let sample = empty;
+  if (picture !== 'ok') {
+    sample = { ...empty, quality: picture };
+  } else if (points && matrix && shapes) {
+    const earLeft = eyeAspectRatio(points, LEFT_EYE, width, height);
+    const earRight = eyeAspectRatio(points, RIGHT_EYE, width, height);
+    const box = faceBox(points, width, height);
+    const angles = headAngles(matrix.data);
+    const blink = (name: string): number => shapes.find((s) => s.categoryName === name)?.score ?? 0;
+    if (earLeft !== null && earRight !== null && box && angles) {
+      sample = {
+        t,
+        quality: 'ok',
+        earLeft,
+        earRight,
+        blinkLeft: blink('eyeBlinkLeft'),
+        blinkRight: blink('eyeBlinkRight'),
+        ...angles,
+        ...box,
+      };
+    }
+  }
+  window.capture.send({ type: 'sample', sample, inferenceMs });
+}
+
+let previousProbe: Uint8ClampedArray | null = null;
+let sameSince: number | null = null;
+
+/** Finds unusable light and feeds that repeat one image. */
+function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
+  const { displayWidth: w, displayHeight: h } = frame;
+  probeContext.drawImage(frame, 0, 0, 32, 24);
+  probeContext.drawImage(frame, w / 2 - 16, h / 2 - 12, 32, 24, 32, 0, 32, 24);
+  const { data } = probeContext.getImageData(0, 0, 64, 24);
+
+  // A live sensor always has some noise, so exact equality means no new image.
+  const same = previousProbe !== null && data.every((value, i) => value === previousProbe![i]);
+  previousProbe = data;
+  if (!same) sameSince = null;
+  else sameSince ??= t;
+  if (sameSince !== null && t - sameSince >= c.frozenAfterMs) return 'frozen';
+
+  let sum = 0;
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 32; x++) {
+      const i = (y * 64 + x) * 4;
+      sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
+    }
+  }
+  const brightness = sum / (24 * 32);
+  return brightness < c.minBrightness || brightness > c.maxBrightness ? 'poor-light' : 'ok';
+}
+
+function sendPreview(frame: VideoFrame): void {
+  // Fill the 4:3 preview, cropping the sides of wider pictures.
+  const { displayWidth: w, displayHeight: h } = frame;
+  const scale = Math.max(c.previewWidth / w, c.previewHeight / h);
+  const left = (c.previewWidth - w * scale) / 2;
+  const top = (c.previewHeight - h * scale) / 2;
+  previewContext.drawImage(frame, left, top, w * scale, h * scale);
+  const points = lastResult?.faceLandmarks[0];
+  if (drawEyes && points) {
+    previewContext.fillStyle = '#BEE7E8';
+    for (const i of [...LEFT_EYE, ...RIGHT_EYE]) {
+      const p = points[i]!;
+      previewContext.fillRect(left + p.x * w * scale - 1, top + p.y * h * scale - 1, 2, 2);
+    }
+  }
+  const { data } = previewContext.getImageData(0, 0, c.previewWidth, c.previewHeight);
+  const message: PreviewFrame = { width: c.previewWidth, height: c.previewHeight, pixels: data.buffer as ArrayBuffer };
+  previewPort?.postMessage(message, [message.pixels]);
+}

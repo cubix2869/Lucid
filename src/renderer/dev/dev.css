@@ -1,0 +1,32 @@
+.dev {
+  padding: 24px;
+  height: 100%;
+  overflow: auto;
+  background: var(--bg);
+  font-size: 14px;
+}
+.dev h1 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.dev h2 {
+  margin: 20px 0 4px;
+}
+.dev p {
+  color: var(--text-2);
+}
+.dev dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dev dt {
+  color: var(--text-2);
+}
+.dev-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}

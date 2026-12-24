@@ -1,0 +1,66 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Store } from '../src/main/store';
+import { defaultSettings, type SessionRecord } from '../src/shared/types';
+
+let folder: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'lucid-'));
+});
+const record = (id: string, startedAt: number): SessionRecord => ({
+  schema: 1,
+  id,
+  startedAt,
+  endedAt: startedAt + 1,
+  goal: '',
+  activeMs: 60_000,
+  observedMs: 0,
+  flaggedMs: 0,
+  cameraUsed: false,
+  cueTimes: [],
+  resets: 0,
+  productivity: null,
+});
+
+describe('storage', () => {
+  it('keeps settings and history across a restart, newest first', () => {
+    const store = new Store(folder);
+    store.updateSettings({ sensitivity: 'quiet', deviceId: 'cam' });
+    store.saveRecord(record('a', 1));
+    store.saveRecord(record('b', 2));
+    store.rate('a', 75);
+    const again = new Store(folder);
+    expect(again.settings()).toMatchObject({ sensitivity: 'quiet', deviceId: 'cam' });
+    expect(again.history().map((r) => [r.id, r.productivity])).toEqual([['b', null], ['a', 75]]);
+  });
+
+  it('replaces a record with the same id, and deleted records stay deleted', () => {
+    const store = new Store(folder);
+    store.saveRecord(record('a', 1));
+    store.saveRecord({ ...record('a', 1), productivity: 50 });
+    expect(store.history()).toHaveLength(1);
+    store.delete('a');
+    expect(new Store(folder).history()).toEqual([]);
+    store.saveRecord(record('c', 3));
+    store.clear();
+    expect(new Store(folder).history()).toEqual([]);
+  });
+
+  it('sets a damaged file aside and drops malformed records', () => {
+    writeFileSync(join(folder, 'settings.json'), '{oops');
+    writeFileSync(join(folder, 'history.json'), JSON.stringify({ schema: 1, records: [record('ok', 1), { id: 5 }, null] }));
+    const store = new Store(folder);
+    expect(store.settings()).toEqual(defaultSettings);
+    expect(existsSync(join(folder, 'settings.json.damaged'))).toBe(true);
+    expect(store.history().map((r) => r.id)).toEqual(['ok']);
+  });
+
+  it('writes summaries only', () => {
+    new Store(folder).saveRecord(record('a', 1));
+    expect(readdirSync(folder)).toEqual(['history.json']);
+    const [saved] = JSON.parse(readFileSync(join(folder, 'history.json'), 'utf8')).records;
+    expect(Object.keys(saved).sort()).toEqual(Object.keys(record('a', 1)).sort());
+  });
+});

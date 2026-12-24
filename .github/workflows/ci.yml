@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: which ffmpeg || brew install ffmpeg
+      - run: npm run test:e2e
+      - run: npm run package
+      - name: Test the packaged app
+        run: npx vitest run --config vitest.e2e.config.ts e2e/packaged.test.ts
+        env:
+          LUCID_APP: ${{ github.workspace }}/release/mac-arm64/Lucid.app/Contents/MacOS/Lucid
+      - name: Check the bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 release/mac-arm64/Lucid.app
+          plutil -p release/mac-arm64/Lucid.app/Contents/Info.plist | grep -i camera
+          du -sh release/mac-arm64/Lucid.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output
+          path: |
+            e2e/.cache/*.png
+            e2e/.cache/*.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lucid-mac-arm64
+          path: release/*.dmg

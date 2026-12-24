@@ -1,0 +1,85 @@
+import { expect, it } from 'vitest';
+import { launch, panelPage, skipWaiting } from './app';
+
+
+it('runs a session from Start to Score, with Orbit in the panel', async () => {
+  const { app, window, until, errors } = await launch({ camera: 'simulated', speed: 1 });
+  const play = (name: 'long closure') =>
+    app.evaluate((_, n) => {
+      const { controller } = globalThis.lucidTest;
+      const { ports } = controller as unknown as { ports: { camera: { play(name: string): void } } };
+      ports.camera.play(n);
+    }, name);
+  try {
+    // The goal is edited in place. Escape cancels and Enter saves.
+    await window.click('text=Add a goal');
+    await window.keyboard.type('Wrong');
+    await window.keyboard.press('Escape');
+    await window.waitForSelector('text=Add a goal');
+    await window.click('text=Add a goal');
+    await window.keyboard.type('Finish three least-squares problems');
+    await window.keyboard.press('Enter');
+    await window.waitForSelector('.goal-button >> text=Finish three');
+
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying');
+    await skipWaiting(app);
+    const panel = await panelPage(app);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!.hide());
+    await window.waitForTimeout(2_500);
+    await play('long closure');
+    await until((s) => s.prompt?.surface === 'panel');
+
+    await panel.click('text=Play');
+    await until((s) => s.phase === 'playing');
+    const before = (await until(() => true)).activeMs;
+    await panel.waitForSelector('.orbit-target');
+    // One early press in the first round, then hands off.
+    await panel.waitForTimeout(1_100);
+    await panel.keyboard.press('Space');
+    await panel.waitForSelector('[data-state=miss], [data-state=hit]');
+    const after = await until((s) => s.phase === 'studying', 20_000);
+    expect(after.activeMs - before).toBeLessThan(500);
+    expect(after.game).toBeNull();
+    await expect.poll(() => app.evaluate(() => globalThis.lucidTest.panel.visible)).toBe(false);
+
+    // Ending from the menu bar while a game is open wins, and shows the window.
+    await app.evaluate(() => globalThis.lucidTest.controller.handle({ type: 'end' }));
+    await until((s) => s.phase === 'reviewing');
+    await window.waitForSelector('text=How much did you get done?');
+    await window.click('[aria-label^="75 percent"]');
+    await window.waitForSelector('text=Session complete');
+    expect(await window.textContent('.score-number')).toBe('75');
+    expect(await window.textContent('.facts')).toContain('1 reset');
+    await window.click('text=Edit');
+    await window.click('[aria-label^="100 percent"]');
+    expect(await window.textContent('.score-number')).toBe('100');
+    await window.click('text=How it’s calculated');
+    await window.waitForSelector('text=Camera coverage');
+    await window.click('text=Done');
+    await window.waitForSelector('text=Start session');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+it('plays a practice game with the keyboard and leaves no trace', async () => {
+  const { app, window, snapshot, errors } = await launch({ camera: 'none' });
+  try {
+    await window.click('[aria-label=Settings]');
+    await window.click('text=Try Orbit');
+    await window.waitForSelector('.orbit-target');
+    await window.waitForTimeout(1_200);
+    await window.keyboard.press('Space');
+    await window.waitForSelector('.orbit-dots [data-state=miss], .orbit-dots [data-state=hit]');
+    await window.keyboard.press('Escape');
+    await window.waitForSelector('text=Start session');
+    expect(await snapshot()).toMatchObject({ phase: 'idle', summary: null });
+    expect(await window.evaluate(() => globalThis.window.lucid.history({ type: 'list' }))).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

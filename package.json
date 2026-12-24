@@ -26,8 +26,23 @@
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "playwright": "1.66.1",
+    "three": "0.188.0",
     "typescript": "7.1.2",
     "vite": "8.4.6",
     "vitest": "5.1.2"
+  },
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "npm run assets && electron-vite dev",
+    "build": "npm run assets && electron-vite build",
+    "build:dev": "npm run assets && LUCID_DEV_BUILD=1 electron-vite build",
+    "simulate": "npm run assets && LUCID_SIMULATE=1 LUCID_DIAGNOSTICS=1 electron-vite dev",
+    "test:e2e": "npm run build:dev && node e2e/face-video.mjs && vitest run --config vitest.e2e.config.ts",
+    "icons": "node scripts/icons.mjs",
+    "package": "npm run build && electron-builder --mac --publish never",
+    "package:dir": "npm run build && electron-builder --dir --publish never",
+    "start": "electron-vite preview --skipBuild"
   }
 }

@@ -1,0 +1,74 @@
+import { writeFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { launch, panelPage, skipWaiting } from './app';
+
+/**
+ * The whole pipeline with real inference: camera track, face model, detector,
+ * policy and panel, while the main window is minimized. In the 50 second video
+ * the eyes close once (20.0 to 22.8 s), there are ordinary blinks, a five
+ * second glance down (33 to 38 s), and the head leaves (40 to 43 s).
+ */
+it('notices one long closure and nothing else, from the background', async () => {
+  const { app, window, until, send, snapshot, errors, refusedLogging } = await launch({ camera: 'video' });
+  try {
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.calibration?.step === 'sampling', 30_000);
+    await window.waitForSelector('.alignment-video[data-live=true]');
+    await window.screenshot({ path: 'e2e/.cache/calibration.png' });
+    await until((s) => s.phase === 'studying', 15_000);
+    await skipWaiting(app);
+
+    await app.evaluate(({ BrowserWindow }) => {
+      const { controller } = globalThis.lucidTest;
+      const samples: typeof globalThis.lucidTest.samples = [];
+      globalThis.lucidTest.samples = samples;
+      controller.onReading = (_, sample) => samples.push(sample);
+      const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
+      // A bare X server has no window manager to minimize with.
+      if (process.platform === 'linux') main.hide();
+      else main.minimize();
+    });
+
+    const prompted = await until((s) => s.prompt !== null, 30_000);
+    expect(prompted.prompt).toMatchObject({ kind: 'long-closure', offer: 'reset', surface: 'panel' });
+    const panel = await panelPage(app);
+    await panel.waitForSelector('text=Quick reset?');
+    await panel.screenshot({ path: 'e2e/.cache/panel.png' });
+    const focus = await app.evaluate(({ BrowserWindow }) => ({
+      focused: BrowserWindow.getFocusedWindow()?.title ?? null,
+      panelVisible: globalThis.lucidTest.panel.visible,
+    }));
+    expect(focus).toEqual({ focused: null, panelVisible: true });
+    await panel.click('text=Dismiss');
+    await until((s) => s.prompt === null);
+
+    // Through the glance down and the empty chair.
+    await new Promise((resolve) => setTimeout(resolve, 23_000));
+    const result = await app.evaluate(() => {
+      const { controller, samples } = globalThis.lucidTest;
+      const gaps = samples.slice(1).map((s, i) => s.t - samples[i]!.t);
+      return {
+        episodes: controller.episodeCount,
+        rate: ((samples.length - 1) * 1000) / (samples.at(-1)!.t - samples[0]!.t),
+        worstGap: Math.max(...gaps),
+        missing: samples.filter((s) => s.quality === 'no-face').length,
+      };
+    });
+    writeFileSync('e2e/.cache/background.json', JSON.stringify(result, null, 2));
+    expect(result.episodes).toBe(1);
+    expect(result.rate).toBeGreaterThan(6);
+    expect(result.missing).toBeGreaterThan(5);
+
+    await send({ type: 'end' });
+    const ended = await snapshot();
+    expect(ended.summary?.record).toMatchObject({ cameraUsed: true, resets: 0 });
+    expect(ended.summary?.record.cueTimes).toHaveLength(1);
+    await expect.poll(() => app.windows().some((p) => p.url().includes('capture.html'))).toBe(false);
+    expect(await app.evaluate(() => globalThis.lucidTest.blockedRequests)).toEqual([]);
+    expect(errors).toEqual([]);
+    for (const message of refusedLogging) expect(message).toMatch(/violates|Refused/);
+  } finally {
+    await app.close();
+  }
+});

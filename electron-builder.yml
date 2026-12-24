@@ -1,0 +1,37 @@
+appId: com.cubix2869.lucid
+productName: Lucid
+copyright: Copyright © 2026 cubix2869
+directories:
+  output: release
+  buildResources: build
+files:
+  # Everything the app needs is bundled into out/, so no node_modules ship.
+  - out/**
+  - assets/tray/**
+  - LICENSE
+  - licenses/**
+  - '!node_modules/**'
+asar: true
+electronLanguages: [en]
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  # A local build, signed ad hoc: it runs on the Mac that built it. See the
+  # README for what a distributable, notarized build needs.
+  identity: '-'
+  hardenedRuntime: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target:
+    - target: dmg
+      arch: arm64
+    - target: dir
+      arch: arm64
+  extendInfo:
+    NSCameraUsageDescription: Lucid measures eye and head movement on this Mac to notice long blinks. Video is never saved or sent.
+dmg:
+  title: Lucid
+  backgroundColor: '#080A10'
+linux:
+  target: dir
+  category: Education
