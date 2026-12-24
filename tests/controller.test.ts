@@ -139,6 +139,18 @@ describe('resuming with an old baseline', () => {
     expect(h.snap.camera.status).toBe('watching');
   });
 
+  it('shows the window when resuming from the menu bar needs a calibration, and only then', () => {
+    const h = new Harness().begin().run(5_000);
+    h.send({ type: 'pause' }).send({ type: 'resume' });
+    expect(h.snap.phase).toBe('studying');
+    expect(h.mainVisible).toBe(false);
+    h.send({ type: 'pause' });
+    h.now += minutes(60);
+    h.send({ type: 'resume' });
+    expect(h.snap.phase).toBe('calibrating');
+    expect(h.mainVisible).toBe(true);
+  });
+
   it('calibrates again after a long pause or a change of camera', () => {
     const h = new Harness().begin().send({ type: 'pause' });
     h.now += minutes(45);

@@ -44,7 +44,7 @@ export function App() {
   const practicing = view === 'practice' && (phase === 'idle' || phase === 'paused' || phase === 'complete');
 
   return (
-    <div className="app" data-visible={visible} >
+    <div className="app" data-visible={visible}>
       <header className="titlebar">
         <h1 className="wordmark">
           <LucidMark />

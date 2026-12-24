@@ -370,10 +370,7 @@ export class SessionController {
     }
     this.go('start-with-camera');
     if (settings.cameraExplained) this.openForCalibration();
-    else {
-      this.calibration = { step: 'consent', calibrator: new Calibrator(), enteredAt: this.ports.now() };
-      this.changed();
-    }
+    else this.askForConsent();
   }
 
   /** Enters studying. The phase has already changed. */
@@ -439,8 +436,7 @@ export class SessionController {
     if (!reusable) {
       this.go('resume-with-calibration');
       if (this.ports.store.settings().cameraExplained) return this.openForCalibration();
-      this.calibration = { step: 'consent', calibrator: new Calibrator(), enteredAt: this.ports.now() };
-      return this.changed();
+      return this.askForConsent();
     }
     this.go('resume');
     this.baselineCheck = [];
@@ -528,10 +524,24 @@ export class SessionController {
     this.ports.camera.stop();
   }
 
+  private askForConsent(): void {
+    this.enterCalibration('consent');
+    this.changed();
+  }
+
   private openForCalibration(): void {
-    this.calibration = { step: 'starting', calibrator: new Calibrator(), enteredAt: this.ports.now() };
+    this.enterCalibration('starting');
     this.startCamera(true);
     this.changed();
+  }
+
+  /**
+   * Calibration always follows a choice the user just made, perhaps in the menu
+   * bar. It needs them to see the window, so this may bring it forward.
+   */
+  private enterCalibration(step: CalibrationStep): void {
+    this.calibration = { step, calibrator: new Calibrator(), enteredAt: this.ports.now() };
+    if (!this.ports.surfaces.mainVisible()) this.ports.surfaces.showMain();
   }
 
   private retryCamera(): void {
@@ -562,8 +572,7 @@ export class SessionController {
     this.baselineCheck = null;
     this.go('calibrate');
     if (this.ports.store.settings().cameraExplained) return this.openForCalibration();
-    this.calibration = { step: 'consent', calibrator: new Calibrator(), enteredAt: this.ports.now() };
-    this.changed();
+    this.askForConsent();
   }
 
   private calibrationSample(sample: FaceSample): void {

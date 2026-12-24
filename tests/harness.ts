@@ -85,10 +85,11 @@ export class Harness {
     return this;
   }
 
-  /** Start and calibrate. */
+  /** Start, calibrate, and put the window away. */
   begin(): this {
     this.send({ type: 'start' }).cameraUp().run(4_300);
     if (this.snap.phase !== 'studying') throw new Error(`Calibration ended in ${this.snap.phase}`);
+    this.mainVisible = false;
     return this;
   }
 
