@@ -49,6 +49,27 @@ it.runIf(process.platform === 'darwin')('real clicks reach every control near th
   }
 });
 
+it.runIf(process.platform === 'darwin')('closing a full-screen window during a session hides it', async () => {
+  const { app, window, until, snapshot } = await launch({ camera: 'simulated' });
+  try {
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying');
+    const main = await app.browserWindow(window);
+    await main.evaluate((w: Electron.BrowserWindow) => w.setFullScreen(true));
+    await expect.poll(() => main.evaluate((w: Electron.BrowserWindow) => w.isFullScreen()), { timeout: 5_000 }).toBe(true);
+    await wait(1_000);
+    await main.evaluate((w: Electron.BrowserWindow) => w.close());
+    await window.click('text=Got it');
+    await expect
+      .poll(() => main.evaluate((w: Electron.BrowserWindow) => [w.isFullScreen(), w.isVisible()]), { timeout: 8_000 })
+      .toEqual([false, false]);
+    expect((await snapshot()).phase).toBe('studying');
+  } finally {
+    await app.close();
+  }
+});
+
 /**
  * The panel must not take over from the app in front: not when it appears, not
  * while Orbit has the keyboard, and not afterwards. Full screen covers Spaces.

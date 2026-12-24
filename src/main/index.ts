@@ -77,7 +77,7 @@ function run(): void {
       }
       // The session goes on in the menu bar. Say so the first time.
       event.preventDefault();
-      if (store.settings().closeExplained) window.hide();
+      if (store.settings().closeExplained) hideMain();
       else controller.explainClose();
     });
     window.on('closed', () => {
@@ -95,6 +95,15 @@ function run(): void {
     if (window.webContents.isLoading()) return;
     window.show();
     window.focus();
+  };
+
+  const hideMain = (): void => {
+    const window = main;
+    if (!window || window.isDestroyed()) return;
+    if (!window.isFullScreen()) return window.hide();
+    // Hiding a full-screen window would leave its empty Space behind.
+    window.once('leave-full-screen', () => window.hide());
+    window.setFullScreen(false);
   };
 
   const send = (contents: WebContents | null | undefined, channel: string, value: unknown): void => {
@@ -168,7 +177,7 @@ function run(): void {
 
   const handle = (command: Command): void => {
     controller.handle(command);
-    if (command.type === 'close-notice-seen' && command.keep) main?.hide();
+    if (command.type === 'close-notice-seen' && command.keep) hideMain();
   };
 
   const broadcast = (snapshot: Snapshot): void => {
