@@ -509,6 +509,8 @@ dialog {
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--text);
+  /* Tall sheets reach into the title bar, whose drag area would take clicks. */
+  -webkit-app-region: no-drag;
 }
 
 dialog::backdrop {

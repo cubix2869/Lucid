@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { _electron } from 'playwright';
+import { _electron, type ElectronApplication, type Page } from 'playwright';
 import { expect, it } from 'vitest';
 import { launch, panelPage, skipWaiting } from './app';
 
@@ -10,6 +10,44 @@ const run = (command: string, ...args: string[]): string => execFileSync(command
 const frontmost = (): number =>
   Number(/"pid"\s*=\s*(\d+)/.exec(run('lsappinfo', 'info', '-only', 'pid', run('lsappinfo', 'front').trim()))?.[1]);
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Clicks with the system's own mouse events, unlike Playwright's, which skip the window server. */
+async function realClick(app: ElectronApplication, page: Page, selector: string): Promise<void> {
+  const box = (await page.locator(selector).boundingBox())!;
+  const frame = await (await app.browserWindow(page)).evaluate((w: Electron.BrowserWindow) => w.getContentBounds());
+  const x = Math.round(frame.x + box.x + box.width / 2);
+  const y = Math.round(frame.y + box.y + box.height / 2);
+  // Moved, pressed and released.
+  const script = `ObjC.import('CoreGraphics');
+    for (const type of [5, 1, 2]) {
+      $.CGEventPost(0, $.CGEventCreateMouseEvent(null, type, { x: ${x}, y: ${y} }, 0));
+      delay(0.12);
+    }`;
+  run('osascript', '-l', 'JavaScript', '-e', script);
+}
+
+it.runIf(process.platform === 'darwin')('real clicks reach every control near the title bar', async () => {
+  const { app, window, until } = await launch({ camera: 'simulated' });
+  try {
+    await app.evaluate(({ app: electron, BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
+      main.setBounds({ x: 60, y: 60, width: 520, height: 560 });
+      electron.focus({ steal: true });
+    });
+    await wait(800);
+    for (const name of ['Settings', 'History']) {
+      await realClick(app, window, `.titlebar-actions [aria-label=${name}]`);
+      await window.waitForSelector(`dialog[open][aria-label=${name}]`, { timeout: 5_000 });
+      await wait(400);
+      await realClick(app, window, 'dialog[open] [aria-label=Close]');
+      await window.waitForSelector(`dialog[open]`, { state: 'detached', timeout: 5_000 });
+    }
+    await realClick(app, window, 'text=Start session');
+    await until((s) => s.phase === 'calibrating');
+  } finally {
+    await app.close();
+  }
+});
 
 /**
  * The panel must not take over from the app in front: not when it appears, not
@@ -68,7 +106,8 @@ it.runIf(process.platform === 'darwin').each([
     await expect.poll(() => readerPage.inputValue('textarea')).toBe('abc');
 
     const panel = await panelPage(lucid.app);
-    await panel.click('text=Play');
+    // A real click, since that is what could bring Lucid forward.
+    await realClick(lucid.app, panel, 'text=Play');
     await lucid.until((s) => s.phase === 'playing');
     await wait(1_300);
     shoot('orbit');
