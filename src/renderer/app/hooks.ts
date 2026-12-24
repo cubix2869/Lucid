@@ -14,11 +14,11 @@ const onResize = (notify: () => void): (() => void) => {
   return () => window.removeEventListener('resize', notify);
 };
 /** The ring's diameter: about 370 px at the default size, less in small windows. */
-export const useRingSize = (): number =>
+export const useRingSize = (share = 0.54): number =>
   useSyncExternalStore(onResize, () => {
     const across = window.innerWidth * 0.7;
-    const down = (window.innerHeight - 56) * 0.54;
-    return Math.round(Math.max(200, Math.min(410, across, down)));
+    const down = (window.innerHeight - 56) * share;
+    return Math.round(Math.max(160, Math.min(410, across, down)));
   });
 
 /** Active time, counted on from the last snapshot in whole-second steps. */

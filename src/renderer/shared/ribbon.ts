@@ -17,8 +17,6 @@ export interface RibbonOptions {
   twists: number;
   opacity: number;
   lineWidth: number;
-  /** Part of the circle to draw, in degrees clockwise from the top. */
-  arc?: { from: number; to: number };
 }
 
 const TAU = Math.PI * 2;
@@ -65,14 +63,13 @@ export function drawRibbon(ctx: CanvasRenderingContext2D, center: number, o: Rib
     ctx.stroke();
   }
   ctx.restore();
-  if (o.arc) maskArc(ctx, center, o.arc.from, o.arc.to);
 }
 
-/** Keeps one arc of what has been drawn, with softly tapering ends. */
-function maskArc(ctx: CanvasRenderingContext2D, center: number, from: number, to: number): void {
+/** Keeps one arc of what has been drawn, fading over `taper` degrees. */
+function maskArc(ctx: CanvasRenderingContext2D, center: number, from: number, to: number, taper: number): void {
   const length = (to - from) / 360;
   if (length >= 1) return;
-  const soft = Math.min(0.012, length / 4);
+  const soft = Math.min(taper / 360, length / 2.2);
   const g = ctx.createConicGradient(((from - 90) * Math.PI) / 180, center, center);
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(soft, 'rgba(0,0,0,1)');
@@ -82,6 +79,34 @@ function maskArc(ctx: CanvasRenderingContext2D, center: number, from: number, to
   ctx.globalCompositeOperation = 'destination-in';
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, center * 2, center * 2);
+  ctx.restore();
+}
+
+/**
+ * A lit stretch of the halo: the score, the calibration progress or Orbit's
+ * target. Its glow fades sooner than its strands, so the ends look like light
+ * and not like a cut.
+ */
+export function drawLitArc(
+  canvas: HTMLCanvasElement,
+  size: number,
+  arc: { from: number; to: number },
+  glow: { radius: number; width: number; opacity: number } | null,
+  ribbon: RibbonOptions,
+): void {
+  const ctx = prepareCanvas(canvas, size);
+  const center = size / 2;
+  if (glow) {
+    drawGlow(ctx, center, glow.radius, glow.width, glow.opacity);
+    maskArc(ctx, center, arc.from, arc.to, 26);
+  }
+  const layer = document.createElement('canvas');
+  const strands = prepareCanvas(layer, size);
+  drawRibbon(strands, center, ribbon);
+  maskArc(strands, center, arc.from, arc.to, 5);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.drawImage(layer, 0, 0, size, size);
   ctx.restore();
 }
 

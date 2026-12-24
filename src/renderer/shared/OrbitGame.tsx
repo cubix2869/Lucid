@@ -12,7 +12,7 @@ import {
 } from '../../core/orbit';
 import { config } from '../../shared/config';
 import { Halo } from './Halo';
-import { drawGlow, drawRibbon, prepareCanvas } from './ribbon';
+import { drawLitArc } from './ribbon';
 
 const feedback: Record<OrbitOutcome, string> = { hit: 'Nice.', miss: 'Just missed.', timeout: 'That one got away.' };
 const BLEED = 1.32;
@@ -152,18 +152,16 @@ function Target({ game, size, filled, outcome }: TargetProps) {
   const box = Math.round(size * BLEED);
   const { targetCenter, targetWidth } = currentRound(game);
   useLayoutEffect(() => {
-    const ctx = prepareCanvas(canvas.current!, box);
-    const from = targetCenter - targetWidth / 2;
-    if (filled) drawGlow(ctx, box / 2, size / 2, size * 0.045, 0.9);
-    drawRibbon(ctx, box / 2, {
-      radius: size / 2,
+    const arc = { from: targetCenter - targetWidth / 2, to: targetCenter + targetWidth / 2 };
+    const radius = size / 2;
+    drawLitArc(canvas.current!, box, arc, filled ? { radius, width: size * 0.045, opacity: 0.9 } : null, {
+      radius,
       spread: size * (filled ? 0.035 : 0.05),
       strands: filled ? 30 : 2,
       seed: 0.6,
       twists: 3,
       opacity: filled ? 0.5 : 0.6,
       lineWidth: 1.2,
-      arc: { from, to: from + targetWidth },
     });
   }, [box, size, targetCenter, targetWidth, filled]);
   return (

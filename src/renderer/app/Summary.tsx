@@ -20,7 +20,7 @@ interface SummaryProps {
 
 /** The score, understood in five seconds. The working is one tap away. */
 export function Summary({ record, unsaved = false, reveal = false, onEdit, onDone }: SummaryProps) {
-  const ring = Math.round(useRingSize() * 0.82);
+  const ring = useRingSize(window.innerHeight < 680 ? 0.37 : 0.45);
   const [open, setOpen] = useState(false);
   const details = useId();
   const result = computeScore(record);

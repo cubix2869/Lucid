@@ -1,0 +1,97 @@
+# Lucid
+
+A quiet study companion for macOS. Press Start, forget it is running, get one short and optional interruption if there is credible evidence that you are drifting off, and see a transparent Study Score at the end.
+
+Everything runs on your Mac. Video is measured in memory and dropped. Nothing is saved except a short summary of each session, and nothing is sent anywhere.
+
+## Run it
+
+You need an Apple silicon Mac and [Node.js](https://nodejs.org) 22.12 or later.
+
+```sh
+git clone https://github.com/cubix2869/Lucid.git
+cd Lucid
+npm ci
+npm run package
+open release/mac-arm64/Lucid.app
+```
+
+Drag `Lucid.app` to Applications if you want to keep it. The build is signed ad hoc, so it is meant for the Mac that built it. The face model, fonts and runtime are all included, and the installed app works offline.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs from source with live reload |
+| `npm run typecheck` | TypeScript, strict |
+| `npm test` | Unit tests with a fake clock and synthetic signals |
+| `npm run test:e2e` | Drives the real app, including the face model on a rendered face. Needs `ffmpeg` and, once, `npx playwright install chromium` |
+| `npm run package` | Builds `Lucid.app` and a `.dmg` in `release/` |
+| `npm run simulate` | Runs with a synthetic signal and a diagnostics window |
+
+With `npm run dev`, macOS asks for camera access on behalf of the app that started it, such as Terminal. The packaged app asks for itself.
+
+## Tuning
+
+Every threshold, cooldown, weight and duration is in [`src/shared/config.ts`](src/shared/config.ts), with a comment on each. They are starting hypotheses for a prototype, not validated sleep thresholds.
+
+`npm run simulate` replays normal study, long closures, slow blinks, a head drop, a glance down, lost tracking and a frozen feed through the real detector and prompt rules. The window says "Simulated camera", and those sessions never reach your history. To watch your own signal instead, run `LUCID_DIAGNOSTICS=1 npm run dev`, which also marks the eye landmarks on the preview.
+
+## How it decides
+
+- **Baseline.** Four seconds of usable frames give your own open-eye ratio for each eye, your head angle, and your face's size and position. It stays in memory for that session.
+- **Eyes.** The eye aspect ratio of each eye, relative to baseline, with separate thresholds for closing and opening. One bilateral closure of 1.8 seconds counts as a cue, and so do three closures of 0.65 seconds within 35 seconds.
+- **Glancing down.** Looking down also lowers the upper lids to about 35 to 50% of the open ratio, below the 0.52 threshold. So Lucid also wants the model's blink score to be high, or the ratio to be very low. Otherwise it treats the frame as unknown.
+- **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds.
+- **Unknown is unknown.** No face, bad light, a steep angle, a frozen feed or a gap over 350 ms never becomes a closure, and never counts as alert or drowsy.
+- **Interrupting.** Detection and interruption are separate. A cue in the first minute, during a cooldown or while muted is recorded for the score, and is not shown later.
+
+```
+Estimated alertness = 100 × (1 − flagged ÷ usable observed time), in 15-second blocks
+Study Score         = 0.60 × your progress + 0.40 × estimated alertness
+```
+
+Without enough camera time (two minutes and 60% coverage) the score is your progress alone, and is labelled so. These are product choices, not clinical measurements.
+
+## How it is built
+
+| Folder | Role |
+| --- | --- |
+| `src/core` | Pure logic: geometry, calibration, detector, prompt policy, blocks, score, Orbit, session states |
+| `src/main` | The session controller, which is the only authority on state, plus windows, menu bar, storage and security |
+| `src/preload` | One narrow, typed bridge for each window |
+| `src/renderer/app`, `panel` | The main window and the corner panel |
+| `src/renderer/capture` | The hidden camera page |
+
+The camera page exists only while a session uses the camera. It reads frames from the camera track itself, so its rate does not depend on a visible window, and it alone is exempt from background throttling. It sends about a dozen numbers per frame to the main process. Pausing, ending or quitting stops the tracks and destroys the page.
+
+All pages are sandboxed and isolated, are served from a private `lucid://` origin with a strict content policy, and cannot navigate elsewhere. Only the camera page can open a camera, and nothing can open a microphone. MediaPipe contains usage logging that it tries to send to Google. The content policy refuses it, and the end-to-end test checks this.
+
+Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `history.json`.
+
+## Limits
+
+- Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
+- When you bend over paper, your eyes are often out of view. That time counts as unknown, so a session spent mostly on paper usually gets a "Productivity only" score.
+- "Head position" is an estimate from the face alone. It does not measure your back.
+- macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
+- While the camera is on, Lucid keeps the Mac from going to sleep by itself. Your display can still turn off, and locking the Mac pauses the session.
+
+## Check it on your Mac
+
+Results of the automated checks are listed below.
+
+These need a person, and are not verified yet:
+
+- [ ] Start a session with your own camera, and with glasses if you wear them, in the light you study in.
+- [ ] Blink, stretch, drink and write on paper for ten minutes. Nothing should appear.
+- [ ] After the first minute, sit safely and close your eyes for three seconds. The card should appear in the corner, without taking the keyboard.
+- [ ] Check that the green camera light goes out after Pause, End and Quit.
+- [ ] Lock the screen during a session. It should be paused when you return.
+- [ ] Turn on Reduce Motion in System Settings, and try Orbit from Settings.
+
+## Distributing it
+
+A build that other people can open needs an Apple Developer ID. In `electron-builder.yml`, remove `identity`, set `hardenedRuntime: true` and add `notarize: true`, then provide your signing certificate and Apple credentials as [electron-builder describes](https://www.electron.build/code-signing-mac). The camera entitlement is already in `build/entitlements.mac.plist`.
+
+## Licences
+
+Lucid is under the [MIT licence](LICENSE). It includes the MediaPipe Face Landmarker model and runtime (Apache 2.0), DM Sans (SIL Open Font License 1.1), React (MIT) and Electron (MIT). Their texts are in [`licenses/`](licenses), and [`licenses/README.md`](licenses/README.md) lists sources and versions.

@@ -43,6 +43,17 @@
     "icons": "node scripts/icons.mjs",
     "package": "npm run build && electron-builder --mac --publish never",
     "package:dir": "npm run build && electron-builder --dir --publish never",
-    "start": "electron-vite preview --skipBuild"
+    "start": "electron-vite preview --skipBuild",
+    "postinstall": "install-electron"
+  },
+  "overrides": {
+    "tar": "8.2.0",
+    "app-builder-lib": {
+      "minimatch": "11.0.22",
+      "semver": "^7.8.6"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.22"
+    }
   }
 }
