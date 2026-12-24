@@ -92,6 +92,13 @@ describe('active time', () => {
     expect(h.snap.activeMs - before).toBeLessThan(config.session.maxTickGapMs);
   });
 
+  it('discards a short stall without pausing', () => {
+    const h = new Harness({ settings: { cameraCues: false } }).send({ type: 'start' }).run(5_000);
+    h.now += 12_000;
+    h.controller.tick();
+    expect(h.snap).toMatchObject({ phase: 'studying', activeMs: 5_000 });
+  });
+
   it('excludes the game and a mid-session calibration', () => {
     const h = new Harness().begin().run(minutes(2)).longClosure();
     h.send({ type: 'prompt-play', id: h.snap.prompt!.id });

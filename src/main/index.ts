@@ -42,6 +42,9 @@ nativeTheme.themeSource = 'dark';
 // software. The switch is called unsafe because of web content, and Lucid loads
 // only its own files.
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+// Chromium's own housekeeping would otherwise use the network.
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
 if (simulate) app.setPath('userData', join(app.getPath('userData'), 'simulation'));
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -85,6 +88,7 @@ function run(): void {
   };
 
   const showMain = (): void => {
+    if (quitting) return;
     const window = openMain();
     if (window.isMinimized()) window.restore();
     // A new window shows itself once it has something to paint.
@@ -179,9 +183,10 @@ function run(): void {
       clearInterval(ticker);
       ticker = null;
     }
-    // Keeps macOS from napping the app while the camera runs behind others.
-    const awake = snapshot.phase === 'studying' && snapshot.camera.status !== 'off' && snapshot.camera.status !== 'failed';
-    if (awake && blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension');
+    // Working on paper leaves the keyboard idle. Without this the display would
+    // turn off, the Mac would lock, and the session would pause by itself.
+    const awake = snapshot.phase === 'studying';
+    if (awake && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!awake && blocker !== null) {
       powerSaveBlocker.stop(blocker);
       blocker = null;
@@ -315,6 +320,8 @@ function run(): void {
 
   powerMonitor.on('suspend', () => controller.systemPause());
   powerMonitor.on('lock-screen', () => controller.systemPause());
+  // Another user has taken over the screen.
+  powerMonitor.on('user-did-resign-active', () => controller.systemPause());
   app.on('second-instance', showMain);
   app.on('activate', showMain);
   app.on('window-all-closed', () => {

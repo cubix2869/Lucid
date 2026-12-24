@@ -24,15 +24,15 @@ export class ActiveClock {
     this.lastTick = null;
   }
 
-  /** Returns false if the gap since the last tick was too long to be study. */
-  tick(now: number): boolean {
-    if (this.lastTick === null) return true;
+  /** Returns how much time was discarded, which is normally none. */
+  tick(now: number): number {
+    if (this.lastTick === null) return 0;
     const gap = now - this.lastTick;
-    if (gap <= 0) return true;
+    if (gap <= 0) return 0;
     this.lastTick = now;
-    if (gap > config.session.maxTickGapMs) return false;
+    if (gap > config.session.maxTickGapMs) return gap;
     this.accumulated += gap;
-    return true;
+    return 0;
   }
 
   elapsed(now: number): number {

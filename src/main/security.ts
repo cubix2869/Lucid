@@ -70,6 +70,12 @@ function serveFiles(root: string): void {
 export function secureSession(rendererRoot: string, mayUseCamera: (contents: WebContents) => boolean): void {
   serveFiles(rendererRoot);
   const { defaultSession } = session;
+  // Except on macOS, the spelling checker would download a dictionary.
+  if (process.platform !== 'darwin') {
+    defaultSession.setSpellCheckerDictionaryDownloadURL(`${SCHEME}://app/`);
+    defaultSession.setSpellCheckerLanguages([]);
+  }
+  defaultSession.setSpellCheckerEnabled(false);
 
   defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     const types = 'mediaTypes' in details ? (details.mediaTypes ?? []) : [];

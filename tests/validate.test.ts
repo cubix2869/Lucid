@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatClock, formatDuration } from '../src/core/format';
-import { parseCommand, parseHistoryRequest } from '../src/shared/validate';
+import { parseCaptureEvent, parseCommand, parseHistoryRequest } from '../src/shared/validate';
 
 describe('message validation', () => {
   it('keeps known fields only', () => {
@@ -20,6 +20,26 @@ describe('message validation', () => {
     { type: 'set-cues', on: 1 },
     { type: 'prompt-play', id: -1 },
   ])('rejects %j', (value) => expect(parseCommand(value)).toBeNull());
+});
+
+describe('camera messages', () => {
+  const sample = {
+    t: 1,
+    quality: 'ok',
+    ...Object.fromEntries(
+      ['earLeft', 'earRight', 'blinkLeft', 'blinkRight', 'pitch', 'yaw', 'faceHeight', 'centerX', 'centerY'].map((k) => [k, 0.5]),
+    ),
+  };
+  it('accepts numbers and drops anything else', () => {
+    expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, frame: 'x' }, inferenceMs: 3 })).toEqual({
+      type: 'sample',
+      sample,
+      inferenceMs: 3,
+    });
+    expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, pitch: '4' }, inferenceMs: 3 })).toBeNull();
+    expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, t: NaN }, inferenceMs: 3 })).toBeNull();
+    expect(parseCaptureEvent({ type: 'failed', error: 'other' })).toBeNull();
+  });
 });
 
 describe('time labels', () => {

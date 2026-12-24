@@ -180,8 +180,10 @@ export const config = {
   session: {
     goalMaxLength: 100,
     tickMs: 250,
-    /** A longer silence between ticks means the Mac slept or froze. */
+    /** A longer silence between ticks was sleep or a stall, and is not counted. */
     maxTickGapMs: 5_000,
+    /** A silence this long also pauses the session. */
+    pauseAfterGapMs: 60_000,
     /** Sessions shorter than this show a summary but are not saved. */
     minSavedMs: 10_000,
     historyLimit: 1_000,

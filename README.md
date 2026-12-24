@@ -73,7 +73,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 - When you bend over paper, your eyes are often out of view. That time counts as unknown, so a session spent mostly on paper usually gets a "Productivity only" score.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
-- While the camera is on, Lucid keeps the Mac from going to sleep by itself. Your display can still turn off, and locking the Mac pauses the session.
+- During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
 
 ## Check it on your Mac
 

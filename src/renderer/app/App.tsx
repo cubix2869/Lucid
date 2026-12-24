@@ -24,6 +24,12 @@ export function App() {
   useEffect(() => window.lucid.reportVisibility(visible), [visible]);
   useEffect(() => window.lucid.onOpen(setView), []);
 
+  // Calibration and the final question need the window to themselves.
+  const phase = snapshot?.phase;
+  useEffect(() => {
+    if (phase === 'calibrating' || phase === 'reviewing') setView(null);
+  }, [phase]);
+
   const token = snapshot?.game?.surface !== 'panel' ? (snapshot?.game?.token ?? null) : null;
   const finishGame = useCallback(
     (completed: boolean) => {
@@ -33,12 +39,12 @@ export function App() {
   );
   if (!snapshot) return null;
 
-  const { phase, prompt, summary } = snapshot;
+  const { prompt, summary } = snapshot;
   // A session that needs the window takes it back from a practice game.
   const practicing = view === 'practice' && (phase === 'idle' || phase === 'paused' || phase === 'complete');
 
   return (
-    <div className="app" data-visible={visible} data-phase={phase}>
+    <div className="app" data-visible={visible} >
       <header className="titlebar">
         <h1 className="wordmark">
           <LucidMark />

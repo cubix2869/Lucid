@@ -1,5 +1,7 @@
 import { config } from './config';
-import type { Command, HistoryRequest } from './types';
+import type { FaceSample } from '../core/types';
+import type { CaptureEvent } from './ipc';
+import type { CameraDevice, CameraError, Command, HistoryRequest } from './types';
 
 /**
  * Runtime validation for everything that crosses from a renderer to the main
@@ -73,3 +75,52 @@ function check<T>(schema: Record<string, Record<string, Field>>, value: unknown)
 export const parseCommand = (value: unknown): Command | null => check<Command>(commands, value);
 export const parseHistoryRequest = (value: unknown): HistoryRequest | null =>
   check<HistoryRequest>(historyRequests, value);
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const cameraErrors: readonly CameraError[] = ['denied', 'not-found', 'busy', 'model', 'disconnected', 'timeout'];
+const qualities: readonly FaceSample['quality'][] = ['ok', 'no-face', 'poor-light', 'frozen'];
+const measurements = [
+  'earLeft',
+  'earRight',
+  'blinkLeft',
+  'blinkRight',
+  'pitch',
+  'yaw',
+  'faceHeight',
+  'centerX',
+  'centerY',
+] as const;
+
+/** Copies known fields only. A sample without a face may hold NaN. */
+export function parseCaptureEvent(value: unknown): CaptureEvent | null {
+  if (!isObject(value)) return null;
+  switch (value.type) {
+    case 'stopped':
+      return { type: 'stopped' };
+    case 'failed': {
+      const error = cameraErrors.find((e) => e === value.error);
+      return error ? { type: 'failed', error } : null;
+    }
+    case 'started': {
+      if (!Array.isArray(value.devices)) return null;
+      const devices = value.devices
+        .filter((d): d is CameraDevice => isObject(d) && id(d.id) && typeof d.label === 'string')
+        .map((d) => ({ id: d.id, label: d.label.slice(0, 200) }));
+      return { type: 'started', devices };
+    }
+    case 'sample': {
+      const { sample, inferenceMs } = value;
+      if (!isObject(sample) || !Number.isFinite(sample.t) || !Number.isFinite(inferenceMs)) return null;
+      const quality = qualities.find((q) => q === sample.quality);
+      if (!quality || !measurements.every((key) => typeof sample[key] === 'number')) return null;
+      const numbers = Object.fromEntries(measurements.map((key) => [key, sample[key]]));
+      return {
+        type: 'sample',
+        sample: { t: sample.t, quality, ...numbers } as FaceSample,
+        inferenceMs: inferenceMs as number,
+      };
+    }
+    default:
+      return null;
+  }
+}

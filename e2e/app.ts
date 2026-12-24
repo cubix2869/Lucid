@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,7 +44,7 @@ interface LaunchOptions {
 
 export async function launch({ data, camera, speed = 1 }: LaunchOptions): Promise<LucidApp> {
   const folder = data ?? mkdtempSync(join(tmpdir(), 'lucid-e2e-'));
-  const args = [`--user-data-dir=${folder}`, root];
+  const args = [`--user-data-dir=${folder}`, `--log-net-log=${join(folder, 'net.json')}`, root];
   if (process.platform === 'linux') args.unshift('--no-sandbox');
   if (camera !== 'simulated') {
     const devices = camera === 'none' ? '=device-count=0' : '';
@@ -94,6 +94,13 @@ export async function launch({ data, camera, speed = 1 }: LaunchOptions): Promis
       }
     },
   };
+}
+
+/** Host names that the app, or Chromium inside it, tried to reach. Call it after closing. */
+export function contactedHosts(data: string): string[] {
+  const log = readFileSync(join(data, 'net.json'), 'utf8');
+  const hosts = [...log.matchAll(/"(?:url|host)":"(?:https?:\/\/)?([a-z0-9.-]+\.[a-z]{2,})[:/"]/g)].map((m) => m[1]!);
+  return [...new Set(hosts)];
 }
 
 /** Skips the opening minute and any cooldown, to keep the tests short. */

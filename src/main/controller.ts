@@ -167,11 +167,11 @@ export class SessionController {
   tick(): void {
     const now = this.ports.now();
     const { session } = this;
-    if (session?.clock.running && !session.clock.tick(now)) {
-      // The process was suspended. None of that time was study.
-      this.pause('system');
-      return;
-    }
+    const discarded = session?.clock.running ? session.clock.tick(now) : 0;
+    // The process was suspended, and no event said so. A short stall, such as
+    // a menu held open, only corrects the time.
+    if (discarded >= config.session.pauseAfterGapMs) return this.pause('system');
+    if (discarded > 0) this.changed();
     if (this.prompt && now >= this.prompt.deadline) this.closePrompt();
     if (this.game && now - this.game.startedAt >= config.orbit.watchdogMs) {
       this.finishGame(this.game.token, false);

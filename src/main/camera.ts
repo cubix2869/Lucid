@@ -4,6 +4,7 @@ import type { FaceSample } from '../core/types';
 import { config } from '../shared/config';
 import { channels, type CaptureEvent, type CaptureOptions } from '../shared/ipc';
 import type { CameraDevice, CameraError } from '../shared/types';
+import { parseCaptureEvent } from '../shared/validate';
 import type { CameraPort } from './controller';
 import { isAppUrl, pageUrl } from './security';
 
@@ -47,9 +48,11 @@ export class CaptureWindowCamera implements CameraPort {
       event.sender.send(channels.captureStart, capture.options);
       event.sender.send(channels.captureInference, capture.inference);
     });
-    ipcMain.on(channels.captureEvent, (event, message: CaptureEvent) => {
+    ipcMain.on(channels.captureEvent, (event, value: unknown) => {
       const capture = this.owner(event.sender);
-      if (capture && isAppUrl(event.senderFrame?.url ?? '')) this.receive(capture, message);
+      if (!capture || !isAppUrl(event.senderFrame?.url ?? '')) return;
+      const message = parseCaptureEvent(value);
+      if (message) this.receive(capture, message);
     });
   }
 
