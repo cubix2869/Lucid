@@ -779,6 +779,12 @@ export class SessionController {
     this.changed();
   }
 
+  /** The corner card's page has crashed, along with the prompt or game on it. */
+  panelLost(): void {
+    if (this.prompt?.surface === 'panel') this.closePrompt();
+    if (this.game?.surface === 'panel') this.finishGame(this.game.token, false);
+  }
+
   private playGame(id: number): void {
     const { prompt, session } = this;
     if (!session || prompt?.id !== id || prompt.offer !== 'reset' || !this.go('play')) return;

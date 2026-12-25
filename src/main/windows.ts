@@ -65,6 +65,9 @@ export class PanelWindow {
   private fade: NodeJS.Timeout | null = null;
   private followsDisplays = false;
 
+  /** `onLost` runs after the card's page has crashed. The next prepare() makes a new card. */
+  constructor(private readonly onLost: () => void) {}
+
   /** A display was unplugged, or its work area changed, perhaps because the Dock came out. */
   private readonly reposition = (): void => {
     if (this.visible) this.resize(this.window!.getBounds());
@@ -100,6 +103,13 @@ export class PanelWindow {
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     preventActivation(window);
     window.webContents.on('did-finish-load', () => (this.loaded = true));
+    window.webContents.on('render-process-gone', () => {
+      setImmediate(() => {
+        if (this.window !== window) return;
+        this.destroy();
+        this.onLost();
+      });
+    });
     window.on('closed', () => {
       if (this.window === window) this.window = null;
     });

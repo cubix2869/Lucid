@@ -53,9 +53,12 @@ else void app.whenReady().then(run);
 function run(): void {
   const now = (): number => performance.now() * speed;
   const store = new Store(app.getPath('userData'));
-  const panel = new PanelWindow();
+  const panel = new PanelWindow(() => controller.panelLost());
   let main: BrowserWindow | null = null;
   let mainPageVisible = false;
+  let mainCrashedAt = -Infinity;
+  /** Kept, because a notification that is garbage collected no longer hears clicks. */
+  let notification: Notification | null = null;
   let diagnostics: BrowserWindow | null = null;
   let quitting = false;
 
@@ -80,6 +83,16 @@ function run(): void {
       if (store.settings().closeExplained) hideMain();
       else controller.explainClose();
     });
+    // The session lives in this process, so a fresh page picks up where it was.
+    // One that crashes again at once waits until the user opens Lucid.
+    window.webContents.on('render-process-gone', () => {
+      mainPageVisible = false;
+      if (quitting) return;
+      endCameraTest();
+      const crashedAt = performance.now();
+      if (crashedAt - mainCrashedAt > 10_000) setImmediate(() => !window.isDestroyed() && window.webContents.reload());
+      mainCrashedAt = crashedAt;
+    });
     window.on('hide', endCameraTest);
     window.on('minimize', endCameraTest);
     window.on('closed', () => {
@@ -93,6 +106,7 @@ function run(): void {
     if (quitting) return;
     const window = openMain();
     if (window.isMinimized()) window.restore();
+    if (window.webContents.isCrashed()) window.webContents.reload();
     // A new window shows itself once it has something to paint.
     if (window.webContents.isLoading()) return;
     window.show();
@@ -151,7 +165,7 @@ function run(): void {
       hidePanel: () => panel.hide(),
       notify: (title, body) => {
         if (!Notification.isSupported()) return;
-        const notification = new Notification({ title, body, silent: true });
+        notification = new Notification({ title, body, silent: true });
         notification.on('click', showMain);
         notification.show();
       },

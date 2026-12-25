@@ -130,7 +130,7 @@ Every threshold in the specification is used as given, and each of its test case
 - **The head is followed further than the eyes.** At a steep angle the eyes count as unknown, but a head that sinks right after a slow closure can still give a cue.
 - **Never seen blinking means unknown.** See the glasses above.
 - **Focus can't be read.** macOS offers apps no public way, so there is a mute instead.
-- **Small additions.** The camera test checks your eyes, an unfinished session survives a crash, sessions under ten seconds are not saved, and the display stays on while you study.
+- **Small additions.** The camera test checks your eyes, an unfinished session survives a crash, a window whose page crashes comes back, sessions under ten seconds are not saved, and the display stays on while you study.
 
 ## Check it on your Mac
 
