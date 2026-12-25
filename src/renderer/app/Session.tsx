@@ -23,7 +23,7 @@ export function Session({ snapshot, ring }: { snapshot: Snapshot; ring: number }
         {phase === 'idle' ? (
           <Goal goal={snapshot.goal} />
         ) : (
-          snapshot.goal && <p className="goal-label">{snapshot.goal}</p>
+          snapshot.goal && <p className="goal-label" dir="auto">{snapshot.goal}</p>
         )}
       </Halo>
       {phase === 'idle' && <IdleControls snapshot={snapshot} />}

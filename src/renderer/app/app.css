@@ -766,6 +766,7 @@ select {
 }
 
 .history-goal > span {
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

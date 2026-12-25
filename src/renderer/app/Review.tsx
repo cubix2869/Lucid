@@ -9,7 +9,7 @@ export function Review({ record }: { record: SessionRecord }) {
   return (
     <div className="scene review">
       <p className="eyebrow">{formatDuration(record.activeMs)} studied</p>
-      {hasGoal && <p className="review-goal">{record.goal}</p>}
+      {hasGoal && <p className="review-goal" dir="auto">{record.goal}</p>}
       <h2 className="question">{hasGoal ? 'How much did you get done?' : 'How productive did this session feel?'}</h2>
       <Rating hasGoal={hasGoal} value={record.productivity} onChoose={answer} />
       <button className="button quiet" onClick={() => answer(record.productivity)}>

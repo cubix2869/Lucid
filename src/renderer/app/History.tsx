@@ -96,7 +96,7 @@ export function History() {
         </div>
         <p className="history-heading">
           {formatDate(record.startedAt)}, {timeLabel.format(record.startedAt)}
-          {record.goal && <strong>{record.goal}</strong>}
+          {record.goal && <strong dir="auto">{record.goal}</strong>}
         </p>
         {rating ? (
           <div className="scene">
@@ -149,7 +149,7 @@ export function History() {
                   <small>{timeLabel.format(r.startedAt)}</small>
                 </span>
                 <span className="history-goal">
-                  <span data-empty={r.goal === ''}>{r.goal || 'No goal'}</span>
+                  <span dir="auto" data-empty={r.goal === ''}>{r.goal || 'No goal'}</span>
                   <small>{formatDuration(r.activeMs)}</small>
                 </span>
                 <span className="history-score">

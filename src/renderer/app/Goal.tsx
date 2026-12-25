@@ -16,6 +16,7 @@ export function Goal({ goal }: { goal: string }) {
           refocus.current = false;
         }}
         className="goal-button"
+        dir="auto"
         data-empty={goal === ''}
         title={goal || undefined}
         onClick={() => setEditing(true)}
@@ -27,6 +28,7 @@ export function Goal({ goal }: { goal: string }) {
   return (
     <input
       className="goal-input"
+      dir="auto"
       aria-label="Session goal"
       placeholder="What are you working on?"
       autoFocus
