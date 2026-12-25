@@ -21,7 +21,9 @@ const COMMIT = '57978890822836f2b4743852f04f62fc511757e4';
 const SHA256 = '994ca625f091d1422b93d97a4bd67c4de1e5ed7064c9079a68cd7526c96bfd68';
 const FPS = 12;
 
-if (existsSync(video)) process.exit(0);
+const dimVideo = join(out, 'face-dim.y4m');
+
+if (existsSync(video) && existsSync(dimVideo)) process.exit(0);
 mkdirSync(out, { recursive: true });
 if (!existsSync(source)) {
   const name = 'head-pose-face-detection-male.mp4';
@@ -66,4 +68,9 @@ execFileSync('ffmpeg', [
   '-loglevel', 'error', '-y', '-i', source,
   '-filter_complex', graph, '-map', '[out]', '-pix_fmt', 'yuv420p', video,
 ]);
-console.log(video);
+// The first 26 seconds again, in a dim room with a grainy camera.
+execFileSync('ffmpeg', [
+  '-loglevel', 'error', '-y', '-t', '26', '-i', video,
+  '-vf', 'fps=30,colorchannelmixer=rr=.4:gg=.4:bb=.4,noise=alls=18:allf=t', '-pix_fmt', 'yuv420p', dimVideo,
+]);
+console.log(video, dimVideo);

@@ -79,3 +79,18 @@ it('notices one long closure and nothing else, from the background', async () =>
     await app.close();
   }
 });
+
+it('still notices it in a dim room, through the grain', async () => {
+  const { app, window, until, errors } = await launch({ camera: 'dim' });
+  try {
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying', 40_000);
+    await skipWaiting(app);
+    const prompted = await until((s) => s.prompt !== null, 35_000);
+    expect(prompted.prompt).toMatchObject({ kind: 'long-closure' });
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

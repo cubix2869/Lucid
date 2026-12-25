@@ -19,9 +19,18 @@ export const config = {
     previewHeight: 240,
     /** Give up on a camera or model that produces nothing for this long. */
     startupTimeoutMs: 20_000,
-    /** Mean brightness (0 to 255) outside this range is unusable lighting. */
+    /**
+     * Mean brightness (0 to 255) outside this range is unusable lighting. It is
+     * that of the face, or of the whole picture when there is no face.
+     */
     minBrightness: 22,
     maxBrightness: 242,
+    /**
+     * Sensor grain in a dim room hides shut eyes from the model. When it
+     * (or the whole picture, before a face is found) is darker than this, frames are brightened, by maxGain at most, and
+     * averaged over about blendMs. That smears blinks, but not long closures.
+     */
+    dim: { below: 100, maxGain: 3, blendMs: 220 },
     /** An image that is bit-for-bit identical for this long is a frozen feed. */
     frozenAfterMs: 700,
   },

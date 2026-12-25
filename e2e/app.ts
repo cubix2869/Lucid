@@ -9,7 +9,10 @@ import type { PanelWindow } from '../src/main/windows';
 import type { Command, Snapshot } from '../src/shared/types';
 
 const root = join(import.meta.dirname, '..');
-export const faceVideo = join(root, 'e2e/.cache/face-real.y4m');
+const videos = { video: 'face-real.y4m', dim: 'face-dim.y4m' };
+/** Makes Chromium use footage of a real person as the camera. */
+export const videoArg = (name: keyof typeof videos): string =>
+  `--use-file-for-fake-video-capture=${join(root, 'e2e/.cache', videos[name])}`;
 
 /** What development builds expose to these tests. */
 export interface TestHooks {
@@ -37,8 +40,8 @@ export interface LucidApp {
 
 interface LaunchOptions {
   data?: string;
-  /** 'video' plays the synthetic face. 'none' has no camera at all. */
-  camera: 'video' | 'none' | 'simulated';
+  /** 'video' and 'dim' play footage of a real person. 'none' has no camera at all. */
+  camera: 'video' | 'dim' | 'none' | 'simulated';
   speed?: number;
 }
 
@@ -50,7 +53,7 @@ export async function launch({ data, camera, speed = 1 }: LaunchOptions): Promis
     const devices = camera === 'none' ? '=device-count=0' : '';
     args.unshift(`--use-fake-device-for-media-stream${devices}`);
   }
-  if (camera === 'video') args.unshift(`--use-file-for-fake-video-capture=${faceVideo}`);
+  if (camera === 'video' || camera === 'dim') args.unshift(videoArg(camera));
   const app = await _electron.launch({
     executablePath: createRequire(import.meta.url)('electron') as unknown as string,
     args,

@@ -73,7 +73,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
 - When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
-- The thresholds were checked on footage of a few people, not a wide range, and mostly in good light. When it is unsure, Lucid stays quiet, so it may miss a real closure in dim or grainy light, or while your head is tilted.
+- The thresholds were checked on footage of a few people, not a wide range, and the dim rooms were made by darkening that footage and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, or while your head is tilted.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.

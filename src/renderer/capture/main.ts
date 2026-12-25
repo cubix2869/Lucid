@@ -174,7 +174,9 @@ async function processFrames(track: MediaStreamTrack): Promise<void> {
     if (done || !frame) return;
     try {
       const now = performance.now();
-      if (inferenceOn && inferenceDue(now)) analyze(frame, now);
+      const due = inferenceOn && inferenceDue(now);
+      if (due || (inferenceOn && isDim())) takeIn(frame, now);
+      if (due) analyze(frame, now);
       if (previewOn && previewPort && previewDue(now)) sendPreview(frame);
     } finally {
       frame.close();
@@ -182,13 +184,32 @@ async function processFrames(track: MediaStreamTrack): Promise<void> {
   }
 }
 
-function analyze(frame: VideoFrame, t: number): void {
+/** Smoothed brightness of the face, or of the picture without one, uncorrected. */
+let light: number | null = null;
+let takenAt = -Infinity;
+/** Where the last face was, as fractions of the picture. */
+let face: { left: number; right: number; top: number; bottom: number } | null = null;
+
+const isDim = (): boolean => light !== null && light < c.dim.below;
+
+/** Draws a frame for the model. In dim light, several frames share one picture. */
+function takeIn(frame: VideoFrame, now: number): void {
   // Keep the camera's own proportions, so that pixel distances stay true.
   const width = c.width;
   const height = Math.round((width * frame.displayHeight) / frame.displayWidth);
   const target = frameContext.canvas;
   if (target.height !== height) target.height = height;
+  const { below, maxGain, blendMs } = c.dim;
+  const gain = isDim() ? Math.min(maxGain, below / light!) : 1;
+  frameContext.globalAlpha = gain > 1 ? 1 - Math.exp((takenAt - now) / blendMs) : 1;
+  frameContext.filter = gain > 1 ? `brightness(${gain.toFixed(2)})` : 'none';
+  takenAt = now;
   frameContext.drawImage(frame, 0, 0, width, height);
+}
+
+function analyze(frame: VideoFrame, t: number): void {
+  const target = frameContext.canvas;
+  const { width, height } = target;
 
   const empty: FaceSample = {
     t,
@@ -212,16 +233,24 @@ function analyze(frame: VideoFrame, t: number): void {
   const points = result.faceLandmarks[0];
   const matrix = result.facialTransformationMatrixes[0];
   const shapes = result.faceBlendshapes[0]?.categories;
+  const placed = points && faceBox(points, width, height);
+  face = placed
+    ? {
+        left: (placed.centerX - 0.35 * placed.faceHeight) / width,
+        right: (placed.centerX + 0.35 * placed.faceHeight) / width,
+        top: (placed.centerY - 0.45 * placed.faceHeight) / height,
+        bottom: (placed.centerY + 0.45 * placed.faceHeight) / height,
+      }
+    : null;
   let sample = empty;
   if (picture !== 'ok') {
     sample = { ...empty, quality: picture };
   } else if (points && matrix && shapes) {
     const earLeft = eyeAspectRatio(points, LEFT_EYE, width, height);
     const earRight = eyeAspectRatio(points, RIGHT_EYE, width, height);
-    const box = faceBox(points, width, height);
     const angles = headAngles(matrix.data);
     const blink = (name: string): number => shapes.find((s) => s.categoryName === name)?.score ?? 0;
-    if (earLeft !== null && earRight !== null && box && angles) {
+    if (earLeft !== null && earRight !== null && placed && angles) {
       sample = {
         t,
         quality: 'ok',
@@ -230,7 +259,7 @@ function analyze(frame: VideoFrame, t: number): void {
         blinkLeft: blink('eyeBlinkLeft'),
         blinkRight: blink('eyeBlinkRight'),
         ...angles,
-        ...box,
+        ...placed,
       };
     }
   }
@@ -240,7 +269,7 @@ function analyze(frame: VideoFrame, t: number): void {
 let previousProbe: Uint8ClampedArray | null = null;
 let sameSince: number | null = null;
 
-/** Finds unusable light and feeds that repeat one image. */
+/** Measures the light, and finds unusable light and feeds that repeat one image. */
 function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
   const { displayWidth: w, displayHeight: h } = frame;
   probeContext.drawImage(frame, 0, 0, 32, 24);
@@ -255,13 +284,20 @@ function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
   if (sameSince !== null && t - sameSince >= c.frozenAfterMs) return 'frozen';
 
   let sum = 0;
+  let count = 0;
+  const area = face ?? { left: 0, right: 1, top: 0, bottom: 1 };
   for (let y = 0; y < 24; y++) {
+    if (y + 0.5 < area.top * 24 || y + 0.5 > area.bottom * 24) continue;
     for (let x = 0; x < 32; x++) {
+      if (x + 0.5 < area.left * 32 || x + 0.5 > area.right * 32) continue;
       const i = (y * 64 + x) * 4;
       sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
+      count++;
     }
   }
-  const brightness = sum / (24 * 32);
+  if (count === 0) return 'ok';
+  const brightness = sum / count;
+  light = (light ?? brightness) + 0.1 * (brightness - (light ?? brightness));
   return brightness < c.minBrightness || brightness > c.maxBrightness ? 'poor-light' : 'ok';
 }
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron } from 'playwright';
 import { expect, it } from 'vitest';
-import { faceVideo } from './app';
+import { videoArg } from './app';
 
 /**
  * The packaged app on its own, through its interface only: the model loads from
@@ -18,7 +18,7 @@ it.runIf(executablePath)('the packaged app calibrates with its bundled model', a
       ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
       `--user-data-dir=${mkdtempSync(join(tmpdir(), 'lucid-packaged-'))}`,
       '--use-fake-device-for-media-stream',
-      `--use-file-for-fake-video-capture=${faceVideo}`,
+      videoArg('video'),
       // Every host name fails to resolve, so nothing can come from a network.
       '--host-resolver-rules=MAP * ~NOTFOUND',
     ],
