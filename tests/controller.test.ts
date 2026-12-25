@@ -362,3 +362,26 @@ describe('ending', () => {
     expect(flaggedMs).toBeLessThanOrEqual(30_000);
   });
 });
+
+describe('a session that is cut off', () => {
+  it('is kept on disk every minute and on pause, until it ends', () => {
+    const h = new Harness().begin().run(30_000);
+    expect(h.draft).toBeNull();
+    h.run(minutes(3));
+    expect(h.draft!.activeMs).toBeGreaterThan(minutes(2.4));
+    h.send({ type: 'pause' });
+    expect(h.draft!.activeMs).toBe(h.snap.activeMs);
+    h.send({ type: 'end' });
+    expect(h.draft).toBeNull();
+    expect(h.records.size).toBe(1);
+  });
+
+  it('is not kept when history is off or simulated', () => {
+    const off = new Harness({ settings: { historyEnabled: false } }).begin().run(minutes(3));
+    expect(off.draft).toBeNull();
+    const simulated = new Harness({ simulation: true }).begin().run(minutes(3));
+    expect(simulated.draft).toBeNull();
+    const h = new Harness().begin().run(minutes(3)).send({ type: 'set-history', on: false });
+    expect(h.draft).toBeNull();
+  });
+});

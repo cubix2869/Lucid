@@ -47,6 +47,8 @@ export interface StorePort {
   updateSettings(patch: Partial<Settings>): void;
   /** Adds the record, or replaces the one with the same id. */
   saveRecord(record: SessionRecord): void;
+  /** Keeps the running session in case the app never gets to end it. */
+  saveDraft(record: SessionRecord | null): void;
 }
 
 export interface ControllerPorts {
@@ -76,6 +78,7 @@ interface Session {
   cameraUsed: boolean;
   resets: number;
   pausedAt: number;
+  draftAt: number;
 }
 
 interface OpenPrompt extends PromptView {
@@ -184,6 +187,7 @@ export class SessionController {
     if (this.game && now - this.game.startedAt >= config.orbit.watchdogMs) {
       this.finishGame(this.game.token, false);
     }
+    if (session && now - session.draftAt >= config.session.draftEveryMs) this.saveDraft(session, now);
     const { calibration } = this;
     if (calibration?.step === 'sampling' && calibration.calibrator.stalled(now)) {
       calibration.step = 'stalled';
@@ -262,6 +266,7 @@ export class SessionController {
         return this.changed();
       case 'set-history':
         this.ports.store.updateSettings({ historyEnabled: command.on });
+        if (!command.on) this.ports.store.saveDraft(null);
         return this.changed();
       case 'set-device':
         return this.setDevice(command.id);
@@ -370,6 +375,7 @@ export class SessionController {
       cameraUsed: false,
       resets: 0,
       pausedAt: 0,
+      draftAt: this.ports.now(),
     };
     this.cameraError = null;
     this.baselineStale = false;
@@ -420,6 +426,7 @@ export class SessionController {
     this.leaveStudy();
     this.go('pause');
     this.pauseReason = reason;
+    this.saveDraft(this.session, now);
     this.changed();
   }
 
@@ -470,10 +477,25 @@ export class SessionController {
     this.leaveStudy();
     this.go('end');
 
+    const record = this.recordOf(session, now);
+    const saved = this.worthSaving(record);
+    this.summary = { record, saved };
+    // Saved before the question, so quitting here loses only the answer.
+    if (saved) this.ports.store.saveRecord(record);
+    this.ports.store.saveDraft(null);
+    this.session = null;
+    this.pauseReason = null;
+    this.cameraError = null;
+    this.setWriting(false);
+    this.ports.surfaces.showMain();
+    this.changed();
+  }
+
+  private recordOf(session: Session, now: number): SessionRecord {
     const activeMs = session.clock.elapsed(now);
     const { observed, episodes } = session.evidence;
     const real = episodes.filter((e) => !e.invalidated);
-    const record: SessionRecord = {
+    return {
       schema: 1,
       id: session.id,
       startedAt: session.startedAt,
@@ -486,19 +508,20 @@ export class SessionController {
       resets: session.resets,
       productivity: null,
     };
-    const saved =
+  }
+
+  private worthSaving(record: SessionRecord): boolean {
+    return (
       !this.ports.simulation &&
       this.ports.store.settings().historyEnabled &&
-      activeMs >= config.session.minSavedMs;
-    this.summary = { record, saved };
-    // Saved before the question, so quitting here loses only the answer.
-    if (saved) this.ports.store.saveRecord(record);
-    this.session = null;
-    this.pauseReason = null;
-    this.cameraError = null;
-    this.setWriting(false);
-    this.ports.surfaces.showMain();
-    this.changed();
+      record.activeMs >= config.session.minSavedMs
+    );
+  }
+
+  private saveDraft(session: Session, now: number): void {
+    session.draftAt = now;
+    const record = this.recordOf(session, now);
+    if (this.worthSaving(record)) this.ports.store.saveDraft(record);
   }
 
   private answer(productivity: number | null): void {

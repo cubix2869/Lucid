@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -55,6 +55,35 @@ describe('storage', () => {
     expect(store.settings()).toEqual(defaultSettings);
     expect(existsSync(join(folder, 'settings.json.damaged'))).toBe(true);
     expect(store.history().map((r) => r.id)).toEqual(['ok']);
+  });
+
+  it('recovers a session that was cut off, once', () => {
+    new Store(folder).saveDraft(record('cut', 5));
+    const store = new Store(folder);
+    expect(store.history().map((r) => r.id)).toEqual(['cut']);
+    store.delete('cut');
+    expect(new Store(folder).history()).toEqual([]);
+    store.saveDraft(record('d', 6));
+    store.saveDraft(null);
+    expect(new Store(folder).history()).toEqual([]);
+  });
+
+  it('keeps a copy of history from another version before writing its own', () => {
+    const newer = JSON.stringify({ schema: 2, records: [{ ...record('n', 1), schema: 2 }] });
+    writeFileSync(join(folder, 'history.json'), newer);
+    const store = new Store(folder);
+    expect(store.history()).toEqual([]);
+    store.saveRecord(record('a', 2));
+    expect(readFileSync(join(folder, 'history.json.damaged'), 'utf8')).toBe(newer);
+  });
+
+  it('starts even when nothing can be read as a file', () => {
+    mkdirSync(join(folder, 'settings.json'));
+    mkdirSync(join(folder, 'history.json'));
+    writeFileSync(join(folder, 'unfinished.json'), 'nonsense');
+    const store = new Store(folder);
+    expect(store.settings()).toEqual(defaultSettings);
+    expect(store.history()).toEqual([]);
   });
 
   it('writes summaries only', () => {

@@ -1,11 +1,11 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../shared/config';
 import { defaultSettings, type CameraDevice, type SessionRecord, type Settings } from '../shared/types';
 
 /**
- * Two small JSON files in the app's own data folder: settings and session
- * summaries. No frames, landmarks or eye measurements are ever written.
+ * Small JSON files in the app's own data folder: settings, session summaries,
+ * and the summary so far of a session that has not ended. No frames, landmarks or eye measurements are ever written.
  */
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -53,6 +53,8 @@ export function readSettings(value: unknown): Settings {
   };
 }
 
+const DRAFT = 'unfinished.json';
+
 export class Store {
   private current: Settings;
   private records: SessionRecord[];
@@ -63,6 +65,11 @@ export class Store {
     const history = this.read('history.json');
     const list = isObject(history) && Array.isArray(history.records) ? history.records : [];
     this.records = list.map(readRecord).filter((r) => r !== null);
+    // The next save would drop whatever this version cannot read, so keep a copy.
+    if (history !== null && (!isObject(history) || history.schema !== 1 || this.records.length < list.length)) {
+      this.setAside('history.json');
+    }
+    this.recoverDraft();
   }
 
   settings(): Settings {
@@ -98,6 +105,20 @@ export class Store {
     this.setRecords([]);
   }
 
+  /** The running session's summary so far, or null once it has ended. */
+  saveDraft(record: SessionRecord | null): void {
+    if (record) this.write(DRAFT, record);
+    else rmSync(join(this.folder, DRAFT), { force: true });
+  }
+
+  /** A draft that is still here at startup belongs to a session that was cut off. */
+  private recoverDraft(): void {
+    const draft = readRecord(this.read(DRAFT));
+    if (!draft) return;
+    if (!this.records.some((r) => r.id === draft.id)) this.saveRecord(draft);
+    this.saveDraft(null);
+  }
+
   private setRecords(records: SessionRecord[]): void {
     this.records = records.slice(0, config.session.historyLimit);
     this.write('history.json', { schema: 1, records: this.records });
@@ -114,9 +135,18 @@ export class Store {
     try {
       return JSON.parse(text);
     } catch {
-      // Keep the damaged file for recovery instead of overwriting it.
-      renameSync(path, `${path}.damaged`);
+      this.setAside(name);
       return null;
+    }
+  }
+
+  /** Keeps a file that cannot be read in full, before anything overwrites it. */
+  private setAside(name: string): void {
+    const path = join(this.folder, name);
+    try {
+      copyFileSync(path, `${path}.damaged`);
+    } catch (error) {
+      console.error(`Could not keep a copy of ${name}`, error);
     }
   }
 

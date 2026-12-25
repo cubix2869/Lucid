@@ -9,6 +9,7 @@ export class Harness {
   settings: Settings = { ...defaultSettings, cameraExplained: true };
   records = new Map<string, SessionRecord>();
   saves = 0;
+  draft: SessionRecord | null = null;
   camera = { open: false, token: 0, starts: 0, inference: true, preview: false };
   mainVisible = false;
   panelWorks = true;
@@ -47,6 +48,7 @@ export class Harness {
           this.saves++;
           this.records.set(r.id, r);
         },
+        saveDraft: (r) => void (this.draft = r),
       },
       now: () => this.now,
       wallNow: () => 1_700_000_000_000 + this.now,

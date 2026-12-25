@@ -20,6 +20,22 @@ export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
 }
 
 /**
+ * How much of each window the merged intervals cover. The windows must come in
+ * order, which keeps a day-long session with thousands of intervals cheap.
+ */
+function overlapInOrder(merged: readonly Interval[]): (start: number, end: number) => number {
+  let first = 0;
+  return (start, end) => {
+    while (first < merged.length && merged[first]!.end <= start) first++;
+    let sum = 0;
+    for (let i = first; i < merged.length && merged[i]!.start < end; i++) {
+      sum += Math.min(merged[i]!.end, end) - Math.max(merged[i]!.start, start);
+    }
+    return sum;
+  };
+}
+
+/**
  * Splits active time into 15-second blocks and totals the usable and flagged
  * ones. Times are in active-session milliseconds. Unknown time counts as
  * neither alert nor drowsy.
@@ -32,18 +48,19 @@ export function summarizeBlocks(
   const { blockMs, blockCoverage } = config.score;
   const seen = mergeIntervals(observed);
   const flags = mergeIntervals(episodes.filter((e) => !e.invalidated).flatMap((e) => e.intervals));
-  const overlap = (list: Interval[], start: number, end: number): number =>
-    list.reduce((sum, i) => sum + Math.max(0, Math.min(i.end, end) - Math.max(i.start, start)), 0);
+  const seenIn = overlapInOrder(seen);
+  const flaggedIn = overlapInOrder(flags);
 
   let observedMs = 0;
   let flaggedMs = 0;
   for (let start = 0; start < activeMs; start += blockMs) {
     const end = Math.min(start + blockMs, activeMs);
-    const valid = overlap(seen, start, end);
+    const valid = seenIn(start, end);
     // The tolerance only absorbs floating point error at exactly 70%.
+    const flagged = flaggedIn(start, end) > 0;
     if (valid + 1e-6 < blockCoverage * (end - start)) continue;
     observedMs += valid;
-    if (overlap(flags, start, end) > 0) flaggedMs += valid;
+    if (flagged) flaggedMs += valid;
   }
   return { observedMs, flaggedMs };
 }

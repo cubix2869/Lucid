@@ -57,3 +57,22 @@ it('explains once that closing the window keeps the session', async () => {
     await app.close();
   }
 });
+
+it('keeps a session when the app is killed', async () => {
+  const first = await launch({ camera: 'none' });
+  await first.window.click('[aria-label="Camera cues"]');
+  await first.window.click('text=Start session');
+  await first.until((s) => s.activeMs > 10_200, 15_000);
+  // Pausing writes the session so far, as happens every minute anyway.
+  await first.send({ type: 'pause' });
+  await first.send({ type: 'resume' });
+  const gone = new Promise((resolve) => first.app.process().once('exit', resolve));
+  first.app.process().kill('SIGKILL');
+  await gone;
+
+  const second = await launch({ camera: 'none', data: first.data });
+  await second.window.click('[aria-label=History]');
+  await second.window.waitForSelector('.history-row');
+  expect(await second.window.locator('.history-row').count()).toBe(1);
+  await second.app.close();
+}, 60_000);

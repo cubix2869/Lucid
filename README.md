@@ -67,7 +67,7 @@ All pages are sandboxed and isolated, are served from a private `lucid://` origi
 
 The corner panel is a non-activating macOS panel. On macOS 27, Electron's own panels still bring their app forward when clicked, so [`nonActivating.ts`](src/main/nonActivating.ts) sets the missing flag through a private AppKit method. If a later macOS removes it, everything still works, but clicking the card may bring Lucid forward.
 
-Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `history.json`.
+Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `history.json`. While a session runs, `unfinished.json` holds its summary so far, so that a crash or a flat battery costs a minute at most.
 
 ## Limits
 

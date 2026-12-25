@@ -48,6 +48,14 @@ export class PanelWindow {
   private window: BrowserWindow | null = null;
   private loaded = false;
   private fade: NodeJS.Timeout | null = null;
+  private followsDisplays = false;
+
+  /** A display was unplugged or changed size, perhaps under the open panel. */
+  private readonly reposition = (): void => {
+    if (!this.visible) return;
+    const [width, height] = this.window!.getSize();
+    this.window!.setBounds(this.corner({ width: width!, height: height! }));
+  };
 
   /** Loads the panel out of sight, so that a prompt can appear at once. */
   prepare(): void {
@@ -84,6 +92,11 @@ export class PanelWindow {
     });
     void window.loadURL(pageUrl('panel.html'));
     this.window = window;
+    if (!this.followsDisplays) {
+      this.followsDisplays = true;
+      screen.on('display-removed', this.reposition);
+      screen.on('display-metrics-changed', this.reposition);
+    }
   }
 
   get contents(): Electron.WebContents | null {

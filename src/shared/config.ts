@@ -199,6 +199,8 @@ export const config = {
     keepAwakeMs: 45 * 60_000,
     /** Sessions shorter than this show a summary but are not saved. */
     minSavedMs: 10_000,
+    /** An unfinished session is written to disk this often, in case of a crash. */
+    draftEveryMs: 60_000,
     historyLimit: 1_000,
   },
 } as const;
