@@ -13,7 +13,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-export function readRecord(value: unknown): SessionRecord | null {
+function readRecord(value: unknown): SessionRecord | null {
   if (!isObject(value) || value.schema !== 1) return null;
   const v = value as Partial<SessionRecord>;
   const times = [v.startedAt, v.endedAt, v.activeMs, v.observedMs, v.flaggedMs, v.resets];
@@ -35,7 +35,7 @@ export function readRecord(value: unknown): SessionRecord | null {
   };
 }
 
-export function readSettings(value: unknown): Settings {
+function readSettings(value: unknown): Settings {
   const v = isObject(value) ? value : {};
   const d = defaultSettings;
   const bool = (key: keyof Settings): boolean => (typeof v[key] === 'boolean' ? v[key] : (d[key] as boolean));

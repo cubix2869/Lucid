@@ -6,6 +6,19 @@
  * The scoring values are product choices, not clinical measurements.
  *
  * Times are milliseconds and angles are degrees unless a name says otherwise.
+ *
+ * Where to start:
+ * - Prompts for ordinary blinks or glances: raise eye.shut.start a little, to
+ *   0.47 at most, or raise eye.longClosureMs.
+ * - No prompt when your eyes really were shut: first press Test in Settings. If
+ *   Lucid can't tell there either, light and glasses matter more than numbers.
+ *   Otherwise lower eye.shut.start, but not below 0.40. At 0.36, a long look
+ *   down at a desk already passes for sleep. Keep eye.shut.hold about 0.07
+ *   lower than start.
+ * - Too many prompts, or too few: prompts.cooldownMs and prompts.maxPerHour.
+ *
+ * Change one thing at a time, and run `npm test` afterwards. It replays recorded
+ * faces, and fails if a glance down is taken for shut eyes, or shut eyes missed.
  */
 export const config = {
   capture: {
@@ -26,9 +39,10 @@ export const config = {
     minBrightness: 22,
     maxBrightness: 242,
     /**
-     * Sensor grain in a dim room hides shut eyes from the model. When it
-     * (or the whole picture, before a face is found) is darker than this, frames are brightened, by maxGain at most, and
-     * averaged over about blendMs. That smears blinks, but not long closures.
+     * Sensor grain in a dim room hides shut eyes from the model. When the face,
+     * or the picture before a face is found, is darker than this, frames are
+     * brightened by maxGain at most and averaged over about blendMs. That
+     * smears blinks, but not long closures.
      */
     dim: { below: 100, maxGain: 3, blendMs: 220 },
     /** An image that is bit-for-bit identical for this long is a frozen feed. */
@@ -221,5 +235,3 @@ export const config = {
     historyLimit: 1_000,
   },
 } as const;
-
-export type LucidConfig = typeof config;

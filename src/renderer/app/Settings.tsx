@@ -79,7 +79,7 @@ export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPract
           ) : (
             <button
               className="button secondary small"
-              disabled={phase !== 'studying'}
+              disabled={phase !== 'studying' || error !== null}
               onClick={() => send({ type: 'recalibrate' })}
             >
               Recalibrate

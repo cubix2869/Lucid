@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { formatClock } from '../core/format';
 import type { CameraStatus, Command, Snapshot } from '../shared/types';
 
-export const cameraLabels: Record<CameraStatus, string> = {
+const cameraLabels: Record<CameraStatus, string> = {
   off: 'Camera off',
   starting: 'Camera starting',
   failed: 'Camera unavailable',

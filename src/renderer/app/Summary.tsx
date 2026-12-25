@@ -53,7 +53,7 @@ export function Summary({ record, unsaved = false, reveal = false, onEdit, onDon
         <div>
           <dt>Productivity</dt>
           <dd>
-            {productivity ?? <span className="missing">Not rated</span>}
+            {productivity}
             <button className="link" onClick={onEdit}>
               {productivity === null ? 'Add progress' : 'Edit'}
             </button>
