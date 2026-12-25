@@ -114,7 +114,7 @@ Glasses that hide shut eyes would also make you look alert all the time. So if L
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
 - When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
-- Only one person in the footage really nods off. The other long closures in these checks are mostly short ones, stretched, or single frames held still. The dim rooms were made by darkening footage of a few people and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, behind glasses, or if your head drops at the same moment as your eyes shut.
+- Only one person in the footage really nods off. The other long closures in these checks are mostly acted, stretched from short ones, or single frames held still. The dim rooms were made by darkening footage of a few people and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, behind glasses, or if your head drops at the same moment as your eyes shut.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
