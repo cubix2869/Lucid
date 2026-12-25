@@ -46,8 +46,8 @@ export interface SurfacePort {
 export interface StorePort {
   settings(): Settings;
   updateSettings(patch: Partial<Settings>): void;
-  /** Adds the record, or replaces the one with the same id. */
-  saveRecord(record: SessionRecord): void;
+  /** Adds the record, or replaces the one with the same id. False if it could not be written. */
+  saveRecord(record: SessionRecord): boolean;
   /** Keeps the running session in case the app never gets to end it. */
   saveDraft(record: SessionRecord | null): void;
 }
@@ -102,7 +102,7 @@ export class SessionController {
   private pauseReason: PauseReason | null = null;
   private prompt: OpenPrompt | null = null;
   private game: { token: number; surface: PromptSurface; startedAt: number } | null = null;
-  private summary: { record: SessionRecord; saved: boolean } | null = null;
+  private summary: Snapshot['summary'] = null;
   private writing = false;
   private cameraOpen = false;
   private cameraToken = 0;
@@ -486,10 +486,10 @@ export class SessionController {
 
     const record = this.recordOf(session, now);
     const saved = this.worthSaving(record);
-    this.summary = { record, saved };
+    this.summary = { record, saved, failed: false };
     // Saved before the question, so quitting here loses only the answer.
-    if (saved) this.ports.store.saveRecord(record);
-    this.ports.store.saveDraft(null);
+    if (saved) this.saveSummary();
+    else this.ports.store.saveDraft(null);
     this.session = null;
     this.pauseReason = null;
     this.cameraError = null;
@@ -517,6 +517,14 @@ export class SessionController {
     };
   }
 
+  /** If the disk is full, the draft stays, and is read when Lucid next starts. */
+  private saveSummary(): void {
+    const { record } = this.summary!;
+    const failed = !this.ports.store.saveRecord(record);
+    this.ports.store.saveDraft(failed ? record : null);
+    this.summary = { ...this.summary!, failed };
+  }
+
   private worthSaving(record: SessionRecord): boolean {
     return (
       !this.ports.simulation &&
@@ -534,16 +542,17 @@ export class SessionController {
   private answer(productivity: number | null): void {
     if (!this.summary || !this.go('answered')) return;
     this.summary = { ...this.summary, record: { ...this.summary.record, productivity } };
-    if (this.summary.saved) this.ports.store.saveRecord(this.summary.record);
+    if (this.summary.saved) this.saveSummary();
     this.changed();
   }
 
   /** History changed the record on the summary screen, or removed it. */
   recordChanged(id: string, productivity: number | null | undefined): void {
     if (this.summary?.record.id !== id) return;
+    if (productivity === undefined && this.summary.failed) this.ports.store.saveDraft(null);
     this.summary =
       productivity === undefined
-        ? { ...this.summary, saved: false }
+        ? { ...this.summary, saved: false, failed: false }
         : { ...this.summary, record: { ...this.summary.record, productivity } };
     this.changed();
   }

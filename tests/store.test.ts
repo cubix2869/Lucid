@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -122,6 +122,18 @@ describe('storage', () => {
     const store = new Store(folder);
     expect(store.settings()).toEqual(defaultSettings);
     expect(store.history()).toEqual([]);
+  });
+
+  it('keeps the draft until its session is in the history', () => {
+    new Store(folder).saveDraft(record('cut', 5));
+    // A folder in the way of the temporary file stands in for a full disk.
+    mkdirSync(join(folder, 'history.json.tmp'));
+    const store = new Store(folder);
+    expect(store.saveRecord(record('a', 9))).toBe(false);
+    expect(readdirSync(folder)).toContain('unfinished.json');
+    rmSync(join(folder, 'history.json.tmp'), { recursive: true });
+    expect(new Store(folder).history().map((r) => r.id)).toEqual(['cut']);
+    expect(readdirSync(folder)).toEqual(['history.json']);
   });
 
   it('writes summaries only', () => {

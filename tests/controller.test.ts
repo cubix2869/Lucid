@@ -369,6 +369,32 @@ describe('ending', () => {
     }
   });
 
+  it('keeps the draft and says so when the disk is full, and tries again with the answer', () => {
+    const h = new Harness().begin().run(minutes(2));
+    h.diskFull = true;
+    h.send({ type: 'end' });
+    expect(h.snap.summary).toMatchObject({ saved: true, failed: true });
+    expect(h.draft?.id).toBe(h.snap.summary!.record.id);
+    h.send({ type: 'answer', productivity: 50 });
+    expect(h.snap.summary!.failed).toBe(true);
+    expect(h.draft).toMatchObject({ productivity: 50 });
+
+    h.diskFull = false;
+    h.send({ type: 'edit-answer' }).send({ type: 'answer', productivity: 75 });
+    expect(h.snap.summary).toMatchObject({ saved: true, failed: false });
+    expect(h.draft).toBe(null);
+    expect([...h.records.values()]).toMatchObject([{ productivity: 75 }]);
+  });
+
+  it('does not bring back an unsaved session that was deleted', () => {
+    const h = new Harness().begin().run(minutes(2));
+    h.diskFull = true;
+    h.send({ type: 'end' }).send({ type: 'answer', productivity: 50 });
+    h.controller.recordChanged(h.snap.summary!.record.id, undefined);
+    expect(h.draft).toBe(null);
+    expect(h.snap.summary).toMatchObject({ saved: false, failed: false });
+  });
+
   it('keeps an unfinished session when quitting', () => {
     const h = new Harness().begin().run(minutes(1));
     h.controller.shutdown();

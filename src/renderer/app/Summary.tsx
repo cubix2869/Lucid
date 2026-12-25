@@ -12,6 +12,8 @@ interface SummaryProps {
   record: SessionRecord;
   /** The session was not written to History. */
   unsaved?: boolean;
+  /** It should have been, but the disk refused. */
+  failed?: boolean;
   /** Sweep the arc in once. Off when revisiting from History. */
   reveal?: boolean;
   onEdit(): void;
@@ -19,7 +21,7 @@ interface SummaryProps {
 }
 
 /** The score, understood in five seconds. The working is one tap away. */
-export function Summary({ record, unsaved = false, reveal = false, onEdit, onDone }: SummaryProps) {
+export function Summary({ record, unsaved = false, failed = false, reveal = false, onEdit, onDone }: SummaryProps) {
   const ring = useRingSize(!onDone ? 0.36 : window.innerHeight < 680 ? 0.33 : 0.41);
   const [open, setOpen] = useState(false);
   const details = useId();
@@ -67,6 +69,11 @@ export function Summary({ record, unsaved = false, reveal = false, onEdit, onDon
         </div>
       </dl>
       {sentence && <p className="insight">{sentence}</p>}
+      {failed && (
+        <p className="insight" role="alert">
+          This session couldn’t be saved. Check that your disk has room.
+        </p>
+      )}
       {unsaved && (
         <p className="insight">
           {record.activeMs < config.session.minSavedMs

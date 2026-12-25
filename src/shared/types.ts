@@ -89,7 +89,8 @@ export interface Snapshot {
   pauseReason: PauseReason | null;
   prompt: PromptView | null;
   game: { token: number; surface: PromptSurface } | null;
-  summary: { record: SessionRecord; saved: boolean } | null;
+  /** `saved`: it belongs in History. `failed`: it could not be written there yet. */
+  summary: { record: SessionRecord; saved: boolean; failed: boolean } | null;
   writing: boolean;
   muted: boolean;
   settings: Settings;

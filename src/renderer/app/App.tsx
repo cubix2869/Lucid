@@ -81,6 +81,7 @@ export function App() {
             key={summary.record.id}
             record={summary.record}
             unsaved={!summary.saved && !snapshot.simulation}
+            failed={summary.failed}
             reveal
             onEdit={() => window.lucid.send({ type: 'edit-answer' })}
             onDone={() => window.lucid.send({ type: 'done' })}

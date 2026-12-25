@@ -89,9 +89,10 @@ export class Store {
     return this.records;
   }
 
-  saveRecord(record: SessionRecord): void {
+  /** False if the disk refused it. The next save of any session then tries again. */
+  saveRecord(record: SessionRecord): boolean {
     const others = this.records.filter((r) => r.id !== record.id);
-    this.setRecords([record, ...others].sort((a, b) => b.startedAt - a.startedAt));
+    return this.setRecords([record, ...others].sort((a, b) => b.startedAt - a.startedAt));
   }
 
   rate(id: string, productivity: number | null): void {
@@ -108,7 +109,7 @@ export class Store {
 
   /** The running session's summary so far, or null once it has ended. */
   saveDraft(record: SessionRecord | null): void {
-    if (record) return this.write(DRAFT, record);
+    if (record) return void this.write(DRAFT, record);
     try {
       rmSync(join(this.folder, DRAFT), { force: true });
     } catch (error) {
@@ -120,13 +121,12 @@ export class Store {
   private recoverDraft(): void {
     const draft = readRecord(this.read(DRAFT));
     if (!draft) return;
-    if (!this.records.some((r) => r.id === draft.id)) this.saveRecord(draft);
-    this.saveDraft(null);
+    if (this.records.some((r) => r.id === draft.id) || this.saveRecord(draft)) this.saveDraft(null);
   }
 
-  private setRecords(records: SessionRecord[]): void {
+  private setRecords(records: SessionRecord[]): boolean {
     this.records = records.slice(0, config.session.historyLimit);
-    this.write('history.json', { schema: 1, records: this.records });
+    return this.write('history.json', { schema: 1, records: this.records });
   }
 
   private read(name: string): unknown {
@@ -156,13 +156,15 @@ export class Store {
   }
 
   /** Writes to a temporary file first, so a crash cannot leave half a file. */
-  private write(name: string, value: unknown): void {
+  private write(name: string, value: unknown): boolean {
     const path = join(this.folder, name);
     try {
       writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 2), { mode: 0o600 });
       renameSync(`${path}.tmp`, path);
+      return true;
     } catch (error) {
       console.error(`Could not save ${name}`, error);
+      return false;
     }
   }
 }
