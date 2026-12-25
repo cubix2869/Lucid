@@ -37,6 +37,21 @@ const PROMPT_SIZE = { width: 310, height: 150 };
 const GAME_SIZE = { width: 320, height: 340 };
 const MARGIN = 16;
 
+interface Size {
+  width: number;
+  height: number;
+}
+
+/** Upper right of a display, clear of the menu bar, the notch and the Dock. */
+function corner({ workArea }: Electron.Display, { width, height }: Size): Electron.Rectangle {
+  return {
+    x: Math.round(workArea.x + workArea.width - width - MARGIN),
+    y: Math.round(workArea.y + MARGIN),
+    width,
+    height,
+  };
+}
+
 /**
  * The small card in the corner of the screen.
  *
@@ -50,11 +65,9 @@ export class PanelWindow {
   private fade: NodeJS.Timeout | null = null;
   private followsDisplays = false;
 
-  /** A display was unplugged or changed size, perhaps under the open panel. */
+  /** A display was unplugged, or its work area changed, perhaps because the Dock came out. */
   private readonly reposition = (): void => {
-    if (!this.visible) return;
-    const [width, height] = this.window!.getSize();
-    this.window!.setBounds(this.corner({ width: width!, height: height! }));
+    if (this.visible) this.resize(this.window!.getBounds());
   };
 
   /** Loads the panel out of sight, so that a prompt can appear at once. */
@@ -114,7 +127,8 @@ export class PanelWindow {
     try {
       this.stopFade();
       window.setFocusable(false);
-      window.setBounds(this.corner(PROMPT_SIZE));
+      const pointer = screen.getCursorScreenPoint();
+      window.setBounds(corner(screen.getDisplayNearestPoint(pointer), PROMPT_SIZE));
       window.setOpacity(1);
       window.showInactive();
       return window.isVisible();
@@ -127,7 +141,7 @@ export class PanelWindow {
     const { window } = this;
     if (!window || window.isDestroyed()) return;
     this.stopFade();
-    window.setBounds(this.corner(GAME_SIZE));
+    this.resize(GAME_SIZE);
     window.setFocusable(true);
     window.show();
     window.focus();
@@ -160,13 +174,9 @@ export class PanelWindow {
     this.fade = null;
   }
 
-  /** Upper right of the display that has the pointer, inside its work area. */
-  private corner(size: { width: number; height: number }): Electron.Rectangle {
-    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    return {
-      x: Math.round(workArea.x + workArea.width - size.width - MARGIN),
-      y: Math.round(workArea.y + MARGIN),
-      ...size,
-    };
+  /** Keeps to the display it is on, or to the nearest one if that is gone. */
+  private resize(size: Size): void {
+    const window = this.window!;
+    window.setBounds(corner(screen.getDisplayMatching(window.getBounds()), size));
   }
 }
