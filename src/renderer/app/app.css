@@ -491,7 +491,7 @@ body {
 /* In-app prompt */
 
 .prompt-corner {
-  position: absolute;
+  position: fixed;
   top: 60px;
   right: 16px;
   z-index: 1;

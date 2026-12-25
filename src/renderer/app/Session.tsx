@@ -72,7 +72,8 @@ function StudyControls({ snapshot }: { snapshot: Snapshot }) {
 function CameraLine({ snapshot }: { snapshot: Snapshot }) {
   const { camera, writing } = snapshot;
   const { status, error } = camera;
-  if (writing) {
+  // A camera that needs attention matters more than the writing mode.
+  if (writing && (status === 'watching' || status === 'settling' || status === 'unclear')) {
     return (
       <p className="status-line">
         <PenIcon />

@@ -24,13 +24,16 @@ export function App() {
   useEffect(() => window.lucid.reportVisibility(visible), [visible]);
   useEffect(() => window.lucid.onOpen(setView), []);
 
-  // Calibration and the final question need the window to themselves.
   const phase = snapshot?.phase;
-  useEffect(() => {
-    if (phase === 'calibrating' || phase === 'reviewing') setView(null);
-  }, [phase]);
-
   const token = snapshot?.game?.surface !== 'panel' ? (snapshot?.game?.token ?? null) : null;
+  // A session that needs the window takes it back from a practice game.
+  const mayPractice = phase === 'idle' || phase === 'paused' || phase === 'complete';
+  // Calibration, a game and the final question need the window to themselves.
+  const alone = phase === 'calibrating' || phase === 'reviewing' || token !== null;
+  useEffect(() => {
+    setView((v) => (alone || (v === 'practice' && !mayPractice) ? null : v));
+  }, [alone, mayPractice]);
+
   const finishGame = useCallback(
     (completed: boolean) => {
       if (token !== null) window.lucid.send({ type: 'game-finished', token, completed });
@@ -40,8 +43,13 @@ export function App() {
   if (!snapshot) return null;
 
   const { prompt, summary } = snapshot;
-  // A session that needs the window takes it back from a practice game.
-  const practicing = view === 'practice' && (phase === 'idle' || phase === 'paused' || phase === 'complete');
+  const practicing = view === 'practice' && mayPractice;
+  // An open sheet makes everything outside it unreachable, so it takes the prompt in.
+  const card = prompt && prompt.surface !== 'panel' && (
+    <aside className="prompt-corner">
+      <PromptCard key={prompt.id} prompt={prompt} />
+    </aside>
+  );
 
   return (
     <div className="app">
@@ -82,15 +90,11 @@ export function App() {
         )}
       </main>
 
-      {prompt && prompt.surface !== 'panel' && (
-        <aside className="prompt-corner">
-          <PromptCard key={prompt.id} prompt={prompt} />
-        </aside>
-      )}
-      <Sheet title="History" open={view === 'history'} onClose={close}>
+      {view !== 'history' && view !== 'settings' && card}
+      <Sheet title="History" open={view === 'history'} onClose={close} above={card}>
         <History />
       </Sheet>
-      <Sheet title="Settings" open={view === 'settings'} onClose={close}>
+      <Sheet title="Settings" open={view === 'settings'} onClose={close} above={card}>
         <Settings snapshot={snapshot} onPractice={() => setView('practice')} />
       </Sheet>
       <CloseNotice open={snapshot.closeNotice} />

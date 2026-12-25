@@ -6,10 +6,12 @@ interface SheetProps {
   open: boolean;
   onClose(): void;
   children: ReactNode;
+  /** Shown over the sheet, in the window's corner. */
+  above?: ReactNode;
 }
 
 /** A secondary view. The native dialog traps focus and closes on Escape. */
-export function Sheet({ title, open, onClose, children }: SheetProps) {
+export function Sheet({ title, open, onClose, children, above }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -38,6 +40,7 @@ export function Sheet({ title, open, onClose, children }: SheetProps) {
         </header>
         {open && children}
       </div>
+      {open && above}
     </dialog>
   );
 }

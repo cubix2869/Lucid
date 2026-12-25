@@ -98,6 +98,61 @@ it('plays a practice game with the keyboard and leaves no trace', async () => {
   }
 });
 
+it('shows a prompt above an open sheet, and closes the sheet for the game', async () => {
+  const { app, window, until, send, errors } = await launch({ camera: 'simulated' });
+  try {
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying');
+    await send({ type: 'set-writing', on: true });
+    await window.waitForSelector('.status-line >> text=Writing on paper');
+    await send({ type: 'set-cues', on: false });
+    await window.waitForSelector('.status-line >> text=Camera off');
+    await send({ type: 'set-writing', on: false });
+    await send({ type: 'set-cues', on: true });
+    await until((s) => s.phase === 'studying');
+    await skipWaiting(app);
+    await window.click('[aria-label=Settings]');
+    await window.waitForTimeout(2_500);
+    await app.evaluate(() => {
+      const { controller } = globalThis.lucidTest;
+      const { ports } = controller as unknown as { ports: { camera: { play(name: string): void } } };
+      ports.camera.play('long closure');
+    });
+    await until((s) => s.prompt?.surface === 'main');
+    // It moves to the window when the sheet closes, and back.
+    await window.waitForSelector('dialog .prompt');
+    await window.keyboard.press('Escape');
+    await window.waitForSelector('.app > .prompt-corner .prompt');
+    await window.click('[aria-label=History]');
+    await window.click('dialog .prompt >> text=Play', { timeout: 2_000 });
+    await window.waitForSelector('.orbit-target');
+    expect(await window.$('dialog[open]')).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
+it('does not return to a practice game that a session interrupted', async () => {
+  const { app, window, until, send, errors } = await launch({ camera: 'none' });
+  try {
+    await send({ type: 'set-cues', on: false });
+    await window.click('[aria-label=Settings]');
+    await window.click('text=Try Orbit');
+    await window.waitForSelector('.orbit-target');
+    await send({ type: 'start' }); // From the menu bar.
+    await window.waitForSelector('text=Pause');
+    await send({ type: 'pause' });
+    await until((s) => s.phase === 'paused');
+    await window.click('text=Resume', { timeout: 2_000 });
+    expect((await until((s) => s.phase === 'studying')).phase).toBe('studying');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 it('offers every way out of a camera problem, even in the smallest window', async () => {
   const { app, window, until, send, errors } = await launch({ camera: 'simulated' });
   try {
