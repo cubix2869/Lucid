@@ -63,7 +63,7 @@ Without enough camera time (two minutes and 60% coverage) the score is your prog
 
 The camera page exists only while a session uses the camera. It reads frames from the camera track itself, so its rate does not depend on a visible window, and it alone is exempt from background throttling. It sends about a dozen numbers per frame to the main process. Pausing, ending or quitting stops the tracks and destroys the page.
 
-All pages are sandboxed and isolated, are served from a private `lucid://` origin with a strict content policy, and cannot navigate elsewhere. Only the camera page can open a camera, and nothing can open a microphone. MediaPipe contains usage logging that it tries to send to Google. The content policy refuses it, and the end-to-end test checks this.
+All pages are sandboxed and isolated, are served from a private `lucid://` origin with a strict content policy, and cannot navigate elsewhere. Only the camera page can open a camera, and nothing can open a microphone. MediaPipe contains usage logging that it tries to send to Google. The content policy refuses it, and the end-to-end test checks this. The packaged app also ignores Electron's debugging switches, so another program can't run code as Lucid and use its camera permission. `e2e/privacy.test.ts` tries the network, other permissions, navigation and malformed messages, and searches everything on disk for pictures and eye measurements.
 
 The corner panel is a non-activating macOS panel. On macOS 27, Electron's own panels still bring their app forward when clicked, so [`nonActivating.ts`](src/main/nonActivating.ts) sets the missing flag through a private AppKit method. If a later macOS removes it, everything still works, but clicking the card may bring Lucid forward.
 

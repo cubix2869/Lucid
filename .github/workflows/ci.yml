@@ -69,7 +69,17 @@ jobs:
           path: release/*.dmg
       - run: which ffmpeg || brew install ffmpeg
       - run: node e2e/face-video.mjs
+      - name: Check that no other program can run code as Lucid
+        run: |
+          app=release/mac-arm64/Lucid.app/Contents/MacOS/Lucid
+          ELECTRON_RUN_AS_NODE=1 $app -e 'console.log("HIJACKED")' > output.txt 2>&1 & first=$!
+          sleep 8; kill -0 $first; kill $first
+          $app --inspect=0 >> output.txt 2>&1 & second=$!
+          sleep 8; kill -0 $second; kill $second
+          cat output.txt
+          ! grep -E 'HIJACKED|Debugger listening' output.txt
       - name: Test the packaged app
-        run: npx vitest run --config vitest.e2e.config.ts e2e/packaged.test.ts
-        env:
-          LUCID_APP: ${{ github.workspace }}/release/mac-arm64/Lucid.app/Contents/MacOS/Lucid
+        # Playwright drives the app through the debugger, so this copy allows it.
+        run: |
+          npx electron-builder --dir --publish never -c.electronFuses.enableNodeCliInspectArguments=true -c.directories.output=release/testable
+          LUCID_APP=$PWD/release/testable/mac-arm64/Lucid.app/Contents/MacOS/Lucid npx vitest run --config vitest.e2e.config.ts e2e/packaged.test.ts

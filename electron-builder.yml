@@ -18,6 +18,15 @@ asarUnpack:
 # koffi comes with ready-made libraries, so nothing is compiled here.
 npmRebuild: false
 electronLanguages: [en]
+# Another program must not be able to run its own code as Lucid, and so borrow
+# its camera permission.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 mac:
   category: public.app-category.productivity
   icon: build/icon.png
