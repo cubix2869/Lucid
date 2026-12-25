@@ -16,6 +16,7 @@ function random(seed: number): () => number {
 
 it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps the guarantees (seed %i)', (seed) => {
   const next = random(seed);
+  const disk = random(seed + 1_000_000);
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
   const h = new Harness({ settings: { cameraExplained: next() > 0.5 } });
   const tokens: number[] = [];
@@ -59,6 +60,7 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps 
       { type: 'done' },
     ];
     history.push(snap.phase);
+    if (disk() < 0.05) h.diskFull = !h.diskFull;
     const before = { active: snap.activeMs, now: h.now, phase: snap.phase };
     const dice = next();
     // The likely next step for each phase, so that every phase comes up often.
@@ -102,6 +104,13 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps 
     if (before.phase !== 'idle' && phase !== 'idle' && before.phase !== 'complete') {
       expect(after.activeMs - before.active, context).toBeLessThanOrEqual(h.now - before.now + 1e-6);
       if (before.phase === 'paused' && phase === 'paused') expect(after.activeMs).toBe(before.active);
+    }
+    // A session that belongs in History is there, or in the draft, whatever the disk does.
+    const { summary } = after;
+    if (summary?.saved && after.settings.historyEnabled) {
+      const { id, productivity } = summary.record;
+      const kept = summary.failed ? h.draft : h.records.get(id);
+      expect(kept, context).toMatchObject({ id, productivity });
     }
     promptId = after.prompt?.id ?? promptId;
     seen.add(phase);
