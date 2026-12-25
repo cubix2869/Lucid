@@ -38,7 +38,7 @@ export function Summary({ record, unsaved = false, reveal = false, onEdit, onDon
         {score === null ? (
           <p className="no-score">No score</p>
         ) : (
-          <p className="score" aria-label={`${scoreLabels[type]}: ${score} out of 100`}>
+          <p className="score" role="img" aria-label={`${scoreLabels[type]}: ${score} out of 100`}>
             <span className="score-number" style={{ fontSize: ring * 0.36 }}>
               {score}
             </span>
