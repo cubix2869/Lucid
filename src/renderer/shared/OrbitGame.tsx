@@ -161,8 +161,8 @@ function Target({ game, size, filled, outcome }: TargetProps) {
       strands: filled ? 30 : 2,
       seed: 0.6,
       twists: 3,
-      opacity: filled ? 0.5 : 0.6,
-      lineWidth: 1.2,
+      opacity: filled ? 0.5 : 1,
+      lineWidth: filled ? 1.2 : 2.4,
     });
   }, [box, size, targetCenter, targetWidth, filled]);
   return (
