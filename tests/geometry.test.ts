@@ -1,6 +1,7 @@
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { describe, expect, it } from 'vitest';
-import { eyeAspectRatio, headAngles, LEFT_EYE, RIGHT_EYE, type Point } from '../src/core/geometry';
+import { eyeAspectRatio, grainOf, headAngles, LEFT_EYE, RIGHT_EYE, type Point } from '../src/core/geometry';
+import { config } from '../src/shared/config';
 
 const face = (points: Record<number, Point>): Point[] => {
   const all: Point[] = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
@@ -48,5 +49,35 @@ describe('head angles', () => {
     expect(headAngles(pitchMatrix(20))!.pitch).toBeCloseTo(20, 5);
     expect(headAngles(pitchMatrix(-12))!.pitch).toBeCloseTo(-12, 5);
     expect(headAngles([1, 2])).toBeNull();
+  });
+});
+
+describe('sensor grain', () => {
+  const [width, height] = [32, 24];
+  const patch = (level: (x: number, y: number) => number): Uint8ClampedArray =>
+    Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => {
+      const pixel = Math.floor(i / 4);
+      return level(pixel % width, Math.floor(pixel / width));
+    });
+  /** Repeatable noise, close to a normal distribution. */
+  let seed = 1;
+  const noise = (): number => {
+    let sum = -6;
+    for (let i = 0; i < 12; i++) sum += (seed = (seed * 16807) % 2147483647) / 2147483647;
+    return sum;
+  };
+
+  it('measures noise as a share of the brightness', () => {
+    // Every channel of a pixel gets its own noise, as on a sensor.
+    expect(grainOf(patch(() => 100 + 10 * noise()), width, height)).toBeCloseTo(0.075, 2);
+    expect(grainOf(patch(() => 40 + 8 * noise()), width, height)).toBeGreaterThan(config.capture.dim.minGrain);
+  });
+
+  it('does not take a dark but clear face for a grainy one', () => {
+    const shaded = patch((x, y) => 60 + x + y / 2 + noise() / 2);
+    expect(grainOf(shaded, width, height)).toBeLessThan(0.02);
+    const edge = patch((x) => (x < 12 ? 30 : 90));
+    expect(grainOf(edge, width, height)).toBe(0);
+    expect(grainOf(patch(() => 0), width, height)).toBe(0);
   });
 });

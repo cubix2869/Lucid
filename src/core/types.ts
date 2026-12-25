@@ -4,7 +4,7 @@ export interface FaceSample {
   t: number;
   /** What the capture process could see. Only 'ok' samples carry a face. */
   quality: 'ok' | 'no-face' | 'poor-light' | 'frozen';
-  /** The light is so low that frames are averaged, which hides blinks. */
+  /** The picture is so dark and grainy that frames are averaged, which hides blinks. */
   dim: boolean;
   earLeft: number;
   earRight: number;

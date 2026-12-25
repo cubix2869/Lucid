@@ -1,5 +1,7 @@
 /** Pure geometry on face landmarks. */
 
+import { median } from './stats';
+
 export interface Point {
   x: number;
   y: number;
@@ -37,6 +39,29 @@ export function eyeAspectRatio(
   if (!(across > 4)) return null;
   const ear = (distance(p2, p6, width, height) + distance(p3, p5, width, height)) / (2 * across);
   return Number.isFinite(ear) ? ear : null;
+}
+
+/**
+ * Sensor grain in a small patch of RGBA pixels, as a share of its brightness.
+ * The filter ignores flat areas and even slopes, and the median ignores edges.
+ */
+export function grainOf(rgba: Uint8ClampedArray, width: number, height: number): number {
+  const at = (x: number, y: number): number => {
+    const i = (y * width + x) * 4;
+    return 0.2126 * rgba[i]! + 0.7152 * rgba[i + 1]! + 0.0722 * rgba[i + 2]!;
+  };
+  const residuals: number[] = [];
+  let sum = 0;
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const corners = at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1);
+      const sides = at(x, y - 1) + at(x - 1, y) + at(x + 1, y) + at(x, y + 1);
+      residuals.push(Math.abs(corners - 2 * sides + 4 * at(x, y)) / 6);
+      sum += at(x, y);
+    }
+  }
+  // 1.48 turns the median deviation of normal noise into its standard deviation.
+  return (1.48 * median(residuals)) / Math.max(1, sum / residuals.length);
 }
 
 /** Forehead-to-chin height and the centre of that line, in pixels. */

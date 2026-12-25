@@ -41,10 +41,12 @@ export const config = {
     /**
      * Sensor grain in a dim room hides shut eyes from the model. When the face,
      * or the picture before a face is found, is darker than this, frames are
-     * brightened by maxGain at most and averaged over about blendMs. That
-     * smears blinks, but not long closures.
+     * brightened by maxGain at most. If they are grainy too, they are averaged
+     * over about blendMs, which smears blinks, but not long closures. Darkness
+     * alone is no reason to average: dark skin in good light is that dark too.
+     * Grain is a share of the brightness, about 0.01 to 0.03 in good light.
      */
-    dim: { below: 100, maxGain: 3, blendMs: 220 },
+    dim: { below: 100, maxGain: 3, minGrain: 0.06, blendMs: 220 },
     /** An image that is bit-for-bit identical for this long is a frozen feed. */
     frozenAfterMs: 700,
   },

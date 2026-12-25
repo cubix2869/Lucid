@@ -1,5 +1,5 @@
 import { FaceLandmarker, type FaceLandmarkerResult } from '@mediapipe/tasks-vision';
-import { eyeAspectRatio, faceBox, headAngles, LEFT_EYE, RIGHT_EYE } from '../../core/geometry';
+import { eyeAspectRatio, faceBox, grainOf, headAngles, LEFT_EYE, RIGHT_EYE } from '../../core/geometry';
 import type { FaceSample } from '../../core/types';
 import { config } from '../../shared/config';
 import { PREVIEW_MESSAGE, type CaptureOptions, type PreviewFrame } from '../../shared/ipc';
@@ -30,8 +30,8 @@ const canvas = (width: number, height: number, willReadFrequently: boolean): Off
   new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently, alpha: false })!;
 const frameContext = canvas(c.width, c.height, false);
 const previewContext = canvas(c.previewWidth, c.previewHeight, true);
-/** Left half: the whole picture, small. Right half: raw pixels at the centre. */
-const probeContext = canvas(64, 24, true);
+/** The whole picture, small. Then raw pixels at the centre, and of the face. */
+const probeContext = canvas(96, 24, true);
 
 class CameraFailure extends Error {
   constructor(readonly reason: CameraError) {
@@ -175,7 +175,7 @@ async function processFrames(track: MediaStreamTrack): Promise<void> {
     try {
       const now = performance.now();
       const due = inferenceOn && inferenceDue(now);
-      if (due || (inferenceOn && isDim())) takeIn(frame, now);
+      if (due || (inferenceOn && isGrainy())) takeIn(frame, now);
       if (due) analyze(frame, now);
       if (previewOn && previewPort && previewDue(now)) sendPreview(frame);
     } finally {
@@ -186,13 +186,16 @@ async function processFrames(track: MediaStreamTrack): Promise<void> {
 
 /** Smoothed brightness of the face, or of the picture without one, uncorrected. */
 let light: number | null = null;
+/** Smoothed sensor grain of the face, as a share of its brightness. */
+let grain: number | null = null;
 let takenAt = -Infinity;
 /** Where the last face was, as fractions of the picture. */
 let face: { left: number; right: number; top: number; bottom: number } | null = null;
 
 const isDim = (): boolean => light !== null && light < c.dim.below;
+const isGrainy = (): boolean => isDim() && grain !== null && grain >= c.dim.minGrain;
 
-/** Draws a frame for the model. In dim light, several frames share one picture. */
+/** Draws a frame for the model. In dim, grainy light, several frames share one picture. */
 function takeIn(frame: VideoFrame, now: number): void {
   // Keep the camera's own proportions, so that pixel distances stay true.
   const width = c.width;
@@ -201,7 +204,7 @@ function takeIn(frame: VideoFrame, now: number): void {
   if (target.height !== height) target.height = height;
   const { below, maxGain, blendMs } = c.dim;
   const gain = isDim() ? Math.min(maxGain, below / light!) : 1;
-  frameContext.globalAlpha = gain > 1 ? 1 - Math.exp((takenAt - now) / blendMs) : 1;
+  frameContext.globalAlpha = isGrainy() ? 1 - Math.exp((takenAt - now) / blendMs) : 1;
   frameContext.filter = gain > 1 ? `brightness(${gain.toFixed(2)})` : 'none';
   takenAt = now;
   frameContext.drawImage(frame, 0, 0, width, height);
@@ -214,7 +217,7 @@ function analyze(frame: VideoFrame, t: number): void {
   const empty: FaceSample = {
     t,
     quality: 'no-face',
-    dim: isDim(),
+    dim: isGrainy(),
     earLeft: NaN,
     earRight: NaN,
     blinkLeft: NaN,
@@ -278,6 +281,7 @@ function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
   const { displayWidth: w, displayHeight: h } = frame;
   probeContext.drawImage(frame, 0, 0, 32, 24);
   probeContext.drawImage(frame, w / 2 - 16, h / 2 - 12, 32, 24, 32, 0, 32, 24);
+  const area = face ?? { left: 0, right: 1, top: 0, bottom: 1 };
   const { data } = probeContext.getImageData(0, 0, 64, 24);
 
   // A live sensor always has some noise, so exact equality means no new image.
@@ -289,7 +293,6 @@ function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
 
   let sum = 0;
   let count = 0;
-  const area = face ?? { left: 0, right: 1, top: 0, bottom: 1 };
   for (let y = 0; y < 24; y++) {
     if (y + 0.5 < area.top * 24 || y + 0.5 > area.bottom * 24) continue;
     for (let x = 0; x < 32; x++) {
@@ -302,6 +305,13 @@ function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
   if (count === 0) return 'ok';
   const brightness = sum / count;
   light = (light ?? brightness) + 0.1 * (brightness - (light ?? brightness));
+  // At the model's scale, and in whole pixels, since blending between two would hide grain.
+  const scale = w / c.width;
+  const x = Math.round(((area.left + area.right) / 2) * w - 16 * scale);
+  const y = Math.round(((area.top + area.bottom) / 2) * h - 12 * scale);
+  probeContext.drawImage(frame, x, y, 32 * scale, 24 * scale, 64, 0, 32, 24);
+  const measured = grainOf(probeContext.getImageData(64, 0, 32, 24).data, 32, 24);
+  grain = (grain ?? measured) + 0.1 * (measured - (grain ?? measured));
   return brightness < c.minBrightness || brightness > c.maxBrightness ? 'poor-light' : 'ok';
 }
 

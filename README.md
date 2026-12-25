@@ -89,6 +89,8 @@ The clips hold no longer closures. So for each person who blinked fully, one fra
 
 The other five read as unclear, which counts as unknown time and not as alert. Four of the 91 people could not be calibrated from their clips, three of them because they moved too much.
 
+Dark skin in good light can be as dark in the picture as light skin in a dim room. So Lucid treats a picture as dim only if it is grainy too, and brightens the rest without the averaging that would blur blinks. For the 12 darkest faces, brightening changed no result.
+
 For the people who blinked most, shadow and glasses were then drawn onto the footage. Deep shadow on one side of the face made no difference. Ordinary dark frames hid few closures and thin frames with glare hid about half, but small thick frames close to the eyes hid nearly all of them. None of these caused a false cue. Drawn glasses are not real ones, so if you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
 
 Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in five minutes or more of good light, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them, and none in dim light, where blinks blur for everyone.
