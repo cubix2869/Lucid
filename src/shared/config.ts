@@ -73,6 +73,29 @@ export const config = {
      */
     startClosure: { blinkScore: 0.5, margin: 0.08 },
     holdClosure: { blinkScore: 0.45, margin: 0.02 },
+    /**
+     * With low eyelids, looking down with the eyes alone can pass that test. A
+     * few of the person's own blinks show what shut means for them, and from
+     * then on a closure must come close to it. The gap between score and ratio
+     * at the peak of a blink was 0.35 to 0.53 for every lid shape tested, and
+     * mostly below 0.25 in such a glance. It shrinks as the head tilts down.
+     */
+    blinkReference: {
+      minBlinks: 4,
+      keep: 20,
+      maxBlinkMs: 450,
+      /** Blinks are measured only this close to the neutral angle. */
+      maxPitch: 6,
+      startShare: 0.7,
+      holdShare: 0.6,
+      /**
+       * Below this, lowered lids are clearly not shut, and count as observed.
+       * Beyond the largest tilt the two look too similar, and stay unknown.
+       */
+      lowered: { share: 0.25, perDegree: 0.015, maxPitch: 15 },
+      /** Subtracted from the needed gap for each degree of downward tilt. */
+      perDegree: 0.028,
+    },
     medianWindow: 3,
     /** A continuous bilateral closure of this length is a strong cue. */
     longClosureMs: 1_800,

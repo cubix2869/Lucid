@@ -39,7 +39,7 @@ Every threshold, cooldown, weight and duration is in [`src/shared/config.ts`](sr
 
 - **Baseline.** Four seconds of usable frames give your own open-eye ratio for each eye, your head angle, and your face's size and position. It stays in memory for that session.
 - **Eyes.** The eye aspect ratio of each eye, relative to baseline, with separate thresholds for closing and opening. One bilateral closure of 1.8 seconds counts as a cue, and so do three closures of 0.65 seconds within 35 seconds.
-- **Glancing down.** Looking down also lowers the upper lids, to about 35 to 55% of the open ratio. So Lucid also wants the model's blink score to be high, or well above that ratio, for as long as a closure lasts. Otherwise it treats the frame as unknown. A glance down that begins with a blink therefore stays silent.
+- **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart. After four ordinary blinks, Lucid also knows how shut your own eyes get, and a closure must come close to that for as long as it lasts. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
 - **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds.
 - **Unknown is unknown.** No face, bad light, a steep angle, a frozen feed or a gap over 350 ms never becomes a closure, and never counts as alert or drowsy.
 - **Interrupting.** Detection and interruption are separate. A cue in the first minute, during a cooldown or while muted is recorded for the score, and is not shown later.
@@ -72,8 +72,8 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 ## Limits
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
-- When you bend over paper, your eyes are often out of view. That time counts as unknown, so a session spent mostly on paper usually gets a "Productivity only" score.
-- The thresholds were checked against a rendered 3D head and a few portraits, not a range of people. If your eyes are naturally narrow, looking down may look more like closing them. "False alarm" and Quiet sensitivity help, and `eye` in the configuration file is the place to tune.
+- When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
+- The thresholds were checked against a rendered 3D head with five eyelid shapes and a few portraits, not a range of people. With very low eyelids, Lucid may miss a real closure while your head is tilted.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.

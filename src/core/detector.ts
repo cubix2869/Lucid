@@ -33,6 +33,8 @@ export interface Reading {
   /** Downward movement as a fraction of the baseline face height. */
   drop: number;
   closed: boolean;
+  /** Lids low over open eyes, as in reading low on the page. */
+  lowered: boolean;
 }
 
 export type TrackingStatus = 'settling' | 'watching' | 'unclear' | 'view-changed';
@@ -68,6 +70,10 @@ export class DrowsinessDetector {
   private windowLeft: number[] = [];
   private windowRight: number[] = [];
   private windowBlink: number[] = [];
+  /** Peaks of recent blinks. Kept through pauses, as they belong to the person. */
+  private blinkPeaks: number[] = [];
+  private blink: { lastOpen: number; peak: number } | null = null;
+  private lastOpen: number | null = null;
   private previous: FaceSample | null = null;
   private lastTime = -Infinity;
   private lastUsable: number | null = null;
@@ -171,12 +177,15 @@ export class DrowsinessDetector {
       pitchDown: s.pitch - baseline.pitch,
       drop: (s.centerY - baseline.centerY) / baseline.faceHeight,
       closed: false,
+      lowered: false,
     };
     const previous = this.previous;
     const reject = (reason: UnusableReason): Reading => {
       this.windowLeft = [];
       this.windowRight = [];
       this.windowBlink = [];
+      this.blink = null;
+      this.lastOpen = null;
       return { ...reading, reason };
     };
 
@@ -215,17 +224,56 @@ export class DrowsinessDetector {
     reading.ratioLeft = push(this.windowLeft, s.earLeft / baseline.earLeft);
     reading.ratioRight = push(this.windowRight, s.earRight / baseline.earRight);
 
+    this.learnBlink(s, reading.pitchDown);
     const blink = push(this.windowBlink, (s.blinkLeft + s.blinkRight) / 2);
 
     // Lowered lids without the model's agreement are most likely a glance down.
     const widest = Math.max(reading.ratioLeft, reading.ratioRight);
     const lidsLow = widest < (this.closure ? eye.openAbove : eye.closeBelow);
-    const needed = this.closure ? eye.holdClosure : eye.startClosure;
-    if (lidsLow && blink < needed.blinkScore && blink - widest < needed.margin) {
-      return { ...reading, reason: 'lids-lowered' };
+    if (lidsLow && !this.looksShut(blink, widest, reading.pitchDown)) {
+      if (!this.clearlyNotShut(blink, widest, reading.pitchDown)) return { ...reading, reason: 'lids-lowered' };
+      reading.lowered = true;
     }
     reading.usable = true;
     return reading;
+  }
+
+  private get blinkReference(): number | null {
+    return this.blinkPeaks.length >= eye.blinkReference.minBlinks ? median(this.blinkPeaks) : null;
+  }
+
+  private looksShut(blink: number, ratio: number, pitchDown: number): boolean {
+    const reference = this.blinkReference;
+    const needed = this.closure ? eye.holdClosure : eye.startClosure;
+    if (reference === null) return blink >= needed.blinkScore || blink - ratio >= needed.margin;
+    const { holdShare, startShare, perDegree } = eye.blinkReference;
+    const share = this.closure ? holdShare : startShare;
+    return blink - ratio >= Math.max(needed.margin, share * reference - perDegree * Math.max(0, pitchDown));
+  }
+
+  private clearlyNotShut(blink: number, ratio: number, pitchDown: number): boolean {
+    const reference = this.blinkReference;
+    const { share, perDegree, maxPitch } = eye.blinkReference.lowered;
+    if (reference === null || pitchDown > maxPitch) return false;
+    return blink - ratio <= share * reference - perDegree * Math.max(0, pitchDown);
+  }
+
+  /** Notes how shut the eyes get in an ordinary blink, from unfiltered frames. */
+  private learnBlink(s: FaceSample, pitchDown: number): void {
+    const { maxBlinkMs, maxPitch, keep } = eye.blinkReference;
+    const left = s.earLeft / this.baseline.earLeft;
+    const right = s.earRight / this.baseline.earRight;
+    if (left > eye.openAbove && right > eye.openAbove) {
+      if (this.blink && s.t - this.blink.lastOpen <= maxBlinkMs) {
+        this.blinkPeaks.push(this.blink.peak);
+        if (this.blinkPeaks.length > keep) this.blinkPeaks.shift();
+      }
+      this.blink = null;
+      this.lastOpen = s.t;
+    } else if (this.lastOpen !== null && Math.max(left, right) < eye.closeBelow && Math.abs(pitchDown) <= maxPitch) {
+      const gap = (s.blinkLeft + s.blinkRight) / 2 - Math.max(left, right);
+      this.blink = { lastOpen: this.lastOpen, peak: Math.max(gap, this.blink?.peak ?? -Infinity) };
+    }
   }
 
   private updateView(s: FaceSample): void {
@@ -244,6 +292,12 @@ export class DrowsinessDetector {
   // Eyes
 
   private trackEyes(r: Reading, cues: Cue[]): void {
+    if (r.lowered) {
+      // Neither shut nor confirmed open. A blink that led here was no closure.
+      this.closure = null;
+      this.openSince = null;
+      return;
+    }
     const bothClosed = r.ratioLeft < eye.closeBelow && r.ratioRight < eye.closeBelow;
     const anyOpen = r.ratioLeft > eye.openAbove || r.ratioRight > eye.openAbove;
     const bothOpen = r.ratioLeft > eye.openAbove && r.ratioRight > eye.openAbove;
