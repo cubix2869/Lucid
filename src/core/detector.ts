@@ -54,6 +54,8 @@ export interface EvidenceRecord {
 interface Closure extends Interval {
   /** Evidence is only used when tracking was stable as the closure began. */
   counts: boolean;
+  /** Both eyes had opened since the closure before, so it can count as another one. */
+  distinct: boolean;
   standardCue: boolean;
   quietCue: boolean;
 }
@@ -90,6 +92,8 @@ export class DrowsinessDetector {
   private usableSince: number | null = null;
   private settled = false;
   private mustReopen = true;
+  /** The last closure ended with the eyes only half open. */
+  private halfOpened = false;
   private openSince: number | null = null;
   private closure: Closure | null = null;
   private blinking = false;
@@ -131,6 +135,7 @@ export class DrowsinessDetector {
     this.startedAt = null;
     this.settled = false;
     this.mustReopen = true;
+    this.halfOpened = false;
     this.openSince = null;
     this.episode = null;
     this.viewDiffersSince = null;
@@ -359,11 +364,20 @@ export class DrowsinessDetector {
         this.finishClosure(this.closure, r.t, cues);
         this.closure = null;
         this.mustReopen = !bothOpen;
+        this.halfOpened = !bothOpen;
       }
-    } else if (bothClosed && !this.mustReopen) {
-      this.closure = { start: r.t, end: r.t, counts: this.settled, standardCue: false, quietCue: false };
+    } else if (bothClosed && (!this.mustReopen || this.halfOpened)) {
+      this.closure = {
+        start: r.t,
+        end: r.t,
+        counts: this.settled,
+        distinct: !this.mustReopen,
+        standardCue: false,
+        quietCue: false,
+      };
     } else if (bothOpen) {
       this.mustReopen = false;
+      this.halfOpened = false;
     }
     if (bothOpen) this.openSince ??= r.t;
     else this.openSince = null;
@@ -389,6 +403,7 @@ export class DrowsinessDetector {
     const interval = { start: run.start, end: run.end };
     if (!run.counts || run.end - run.start < eye.slowClosureMs) return;
     this.lastSlow = interval;
+    if (!run.distinct) return;
     const recent = (list: Interval[]): Interval[] =>
       [...list, interval].filter((i) => t - i.start <= eye.repeatedWindowMs);
 

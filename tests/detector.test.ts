@@ -208,6 +208,20 @@ describe('repeated closures', () => {
     expect(rig.standard().filter((c) => c.kind === 'repeated-closures')).toEqual([]);
   });
 
+  it('notices a long closure after eyes that only half opened', () => {
+    const half = { left: 0.75, right: 0.6, blink: 0.3 };
+    const rig = new Rig().hold(300, closedPose).hold(300, half).hold(2_500, closedPose).hold(3_000);
+    expect(rig.standard().map((c) => c.kind)).toEqual(['long-closure']);
+  });
+
+  it('counts closures with only half-open eyes between them once', () => {
+    const half = { left: 0.75, right: 0.6, blink: 0.3 };
+    const rig = new Rig();
+    for (let i = 0; i < 6; i++) rig.hold(900, closedPose).hold(300, half);
+    rig.hold(4_000);
+    expect(rig.cues).toEqual([]);
+  });
+
   it('needs four closures for the quiet cue, without adding an episode', () => {
     const rig = new Rig();
     for (let i = 0; i < 4; i++) rig.hold(900, closedPose).hold(5_000);
