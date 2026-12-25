@@ -103,6 +103,25 @@ describe('a game', () => {
     expect(s.outcomes).toHaveLength(3);
   });
 
+  it('counts the edge of the pearl, but not more', () => {
+    expect(isHit(30 + o.hitMarginDeg, 0, 60)).toBe(true);
+    expect(isHit(30 + o.hitMarginDeg + 0.1, 0, 60)).toBe(false);
+  });
+
+  it('gives a still target its full time, then ends the round', () => {
+    const random = seeded(6);
+    const s = advance(createOrbit('still', 0, random), o.readyMs, random);
+    const { fillAt } = currentRound(s);
+    expect(fillAt).toBeGreaterThanOrEqual(o.stillDelayMs[0]);
+    expect(fillAt).toBeLessThanOrEqual(o.stillDelayMs[1]);
+    const at = (ms: number) => tap(s, s.phaseStart + ms).outcomes;
+    expect(at(fillAt - 1)).toEqual(['miss']);
+    expect(at(fillAt)).toEqual(['hit']);
+    expect(at(fillAt + o.stillWindowMs - 1)).toEqual(['hit']);
+    expect(advance(s, s.phaseStart + fillAt + o.stillWindowMs, random).outcomes).toEqual(['timeout']);
+    expect(targetFilled(createOrbit('moving', 0, random), o.readyMs + fillAt)).toBe(false);
+  });
+
   it('uses a still target when motion is reduced', () => {
     const random = seeded(4);
     const good = play(createOrbit('still', 0, random), random, targetFilled);
