@@ -80,3 +80,24 @@ it('goes back to studying when the corner card crashes during a game, and makes 
     await app.close();
   }
 });
+
+it('offers a way back when the window cannot be drawn', async () => {
+  const { app, window, until, snapshot } = await launch({ camera: 'none' });
+  try {
+    await window.click('[aria-label="Camera cues"]');
+    await window.click('text=Start session');
+    await until((s) => s.phase === 'studying');
+    // A state that no page expects.
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!.webContents.send('lucid:state', { phase: 'studying' });
+    });
+    await window.waitForSelector('text=Lucid couldn’t draw this window.');
+    await window.waitForTimeout(400);
+    await window.screenshot({ path: 'e2e/.cache/rescue.png' });
+    await window.click('text=Try again');
+    await window.waitForSelector('text=Pause');
+    expect((await snapshot()).phase).toBe('studying');
+  } finally {
+    await app.close();
+  }
+});

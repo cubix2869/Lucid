@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { launch } from './app';
 
@@ -76,3 +79,36 @@ it('keeps a session when the app is killed', async () => {
   expect(await second.window.locator('.history-row').count()).toBe(1);
   await second.app.close();
 }, 60_000);
+
+it('opens a session at its top from far down the list, and goes back to its row', async () => {
+  const data = mkdtempSync(join(tmpdir(), 'lucid-e2e-'));
+  const records = Array.from({ length: 200 }, (_, i) => ({
+    ...{ schema: 1, id: `${i}`, goal: `Chapter ${i + 1}`, activeMs: 1.5e6, observedMs: 1.4e6, flaggedMs: 0 },
+    ...{ cameraUsed: true, cueTimes: [], resets: 0, productivity: 75 },
+    ...{ startedAt: 1.7e12 - i * 1e7, endedAt: 1.7e12 - i * 1e7 + 1.5e6 },
+  }));
+  writeFileSync(join(data, 'history.json'), JSON.stringify({ schema: 1, records }));
+  const { app, window, errors } = await launch({ camera: 'none', data });
+  try {
+    await window.click('[aria-label=History]');
+    const row = window.locator('.history-row', { hasText: 'Chapter 200' });
+    await row.click();
+    const inView = (selector: string) =>
+      window.locator(selector).evaluate((element) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        const body = element.closest('.sheet-body')!;
+        const header = body.querySelector('.sheet-header')!.getBoundingClientRect();
+        return top >= header.bottom - 1 && bottom <= body.getBoundingClientRect().bottom;
+      });
+    await window.waitForSelector('.history-detail');
+    expect(await inView('.history-toolbar')).toBe(true);
+    expect(await inView('.history-heading')).toBe(true);
+    await window.click('text=All sessions');
+    await row.waitFor();
+    expect(await window.evaluate(() => document.activeElement?.textContent)).toContain('Chapter 200');
+    expect(await inView('.history-row:focus')).toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});

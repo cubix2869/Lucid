@@ -742,6 +742,12 @@ select {
   list-style: none;
 }
 
+/* Rows out of sight are not laid out, so a long history opens at once. */
+.history-list li {
+  content-visibility: auto;
+  contain-intrinsic-height: auto 69px;
+}
+
 .history-row {
   display: grid;
   grid-template-columns: 104px 1fr auto;

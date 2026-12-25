@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDuration } from '../../core/format';
 import { computeScore } from '../../core/score';
 import type { HistoryRequest, SessionRecord } from '../../shared/types';
@@ -47,6 +47,12 @@ export function History() {
     setRecords(await window.lucid.history(message));
   }, []);
   useEffect(() => void request({ type: 'list' }), [request]);
+  // A session starts at its top, however far down the list its row was.
+  const detail = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const body = detail.current?.closest('.sheet-body');
+    if (body) body.scrollTop = 0;
+  }, [selected]);
   if (!records) return null;
 
   const record = records.find((r) => r.id === selected);
@@ -59,7 +65,7 @@ export function History() {
       setConfirming(null);
     };
     return (
-      <div className="history-detail">
+      <div ref={detail} className="history-detail">
         <div className="history-toolbar">
           <button className="button quiet small" autoFocus onClick={back}>
             <BackIcon />
