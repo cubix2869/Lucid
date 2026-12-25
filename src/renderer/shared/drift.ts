@@ -18,13 +18,16 @@ export function useDrift(
 ): void {
   useEffect(() => {
     if (!on) return;
+    // The timer may fire once more after React has cleared the refs.
+    const layers = [near.current!, far.current!, glow.current!] as const;
+    const [nearLayer, farLayer, glowLayer] = layers;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
     let seconds = 0;
     let timer: number | undefined;
     const draw = (): void => {
-      near.current!.style.transform = `rotate(${(0.5 + 5.5 * swing(seconds, 46)).toFixed(3)}deg)`;
-      far.current!.style.transform = `rotate(${(-0.5 - 8.5 * swing(seconds, 62)).toFixed(3)}deg)`;
-      glow.current!.style.opacity = (0.86 + 0.14 * swing(seconds, 14)).toFixed(3);
+      nearLayer.style.transform = `rotate(${(0.5 + 5.5 * swing(seconds, 46)).toFixed(3)}deg)`;
+      farLayer.style.transform = `rotate(${(-0.5 - 8.5 * swing(seconds, 62)).toFixed(3)}deg)`;
+      glowLayer.style.opacity = (0.86 + 0.14 * swing(seconds, 14)).toFixed(3);
       seconds += 1 / RATE;
     };
     const update = (): void => {
@@ -34,7 +37,6 @@ export function useDrift(
     update();
     document.addEventListener('visibilitychange', update);
     still.addEventListener('change', update);
-    const layers = [near.current!, far.current!, glow.current!];
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', update);
