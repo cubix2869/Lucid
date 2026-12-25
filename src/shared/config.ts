@@ -211,6 +211,12 @@ export const config = {
     maxTickGapMs: 5_000,
     /** A silence this long also pauses the session. */
     pauseAfterGapMs: 60_000,
+    /**
+     * The display stays on while studying, also during long work on paper. With
+     * no input and no face for this long, the session was probably forgotten,
+     * so the Mac may sleep, which pauses it.
+     */
+    keepAwakeMs: 45 * 60_000,
     /** Sessions shorter than this show a summary but are not saved. */
     minSavedMs: 10_000,
     historyLimit: 1_000,

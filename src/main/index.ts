@@ -71,7 +71,7 @@ function run(): void {
     window.on('close', (event) => {
       if (quitting) return;
       if (!controller.hasSession) {
-        if (controller.snapshot().cameraTest) controller.handle({ type: 'test-camera', on: false });
+        endCameraTest();
         if (process.platform !== 'darwin') app.quit();
         return;
       }
@@ -80,6 +80,8 @@ function run(): void {
       if (store.settings().closeExplained) hideMain();
       else controller.explainClose();
     });
+    window.on('hide', endCameraTest);
+    window.on('minimize', endCameraTest);
     window.on('closed', () => {
       if (main === window) main = null;
       mainPageVisible = false;
@@ -95,6 +97,11 @@ function run(): void {
     if (window.webContents.isLoading()) return;
     window.show();
     window.focus();
+  };
+
+  /** Nobody can see a camera test in a hidden window, so close the camera. */
+  const endCameraTest = (): void => {
+    if (controller.snapshot().cameraTest) handle({ type: 'test-camera', on: false });
   };
 
   const hideMain = (): void => {
@@ -192,9 +199,17 @@ function run(): void {
       clearInterval(ticker);
       ticker = null;
     }
-    // Working on paper leaves the keyboard idle. Without this the display would
-    // turn off, the Mac would lock, and the session would pause by itself.
-    const awake = snapshot.phase === 'studying';
+    keepAwake(snapshot.phase === 'studying');
+  };
+
+  /**
+   * Working on paper leaves the keyboard idle. Without this the display would
+   * turn off, the Mac would lock, and the session would pause by itself. A
+   * session that nobody seems to attend is let go.
+   */
+  const keepAwake = (studying: boolean): void => {
+    const quietMs = Math.min(powerMonitor.getSystemIdleTime() * 1000, now() - controller.lastSign);
+    const awake = studying && quietMs < config.session.keepAwakeMs;
     if (awake && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!awake && blocker !== null) {
       powerSaveBlocker.stop(blocker);
@@ -218,6 +233,7 @@ function run(): void {
 
   const tick = (): void => {
     controller.tick();
+    keepAwake(controller.snapshot().phase === 'studying');
     if (controller.hasSession) tray.update(controller.snapshot(), true);
   };
 
@@ -310,7 +326,9 @@ function run(): void {
     return store.history();
   });
   ipcMain.on(channels.visibility, (event, visible: unknown) => {
-    if (trusted(event, main?.webContents)) mainPageVisible = visible === true;
+    if (!trusted(event, main?.webContents)) return;
+    mainPageVisible = visible === true;
+    if (!mainPageVisible) endCameraTest();
   });
   ipcMain.on(channels.promptMenu, (event, id: unknown) => {
     if (!trusted(event, main?.webContents, panel.contents)) return;

@@ -32,6 +32,34 @@ it('releases the real camera on Pause and End, and resumes without calibrating a
   expect(contactedHosts(data)).toEqual([]);
 });
 
+it('closes a camera test with Settings, or when the window is hidden', async () => {
+  const { app, window, errors } = await launch({ camera: 'video' });
+  const captureOpen = () => app.windows().some((p) => p.url().includes('capture.html'));
+  try {
+    await window.click('[aria-label=Settings]');
+    await window.click('button:text-is("Test")');
+    await window.waitForSelector('.camera-test-video[data-live=true]', { timeout: 20_000 });
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
+      if (process.platform === 'linux') main.hide();
+      else main.minimize();
+    });
+    await expect.poll(captureOpen).toBe(false);
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
+      if (process.platform === 'linux') main.show();
+      else main.restore();
+    });
+    await window.click('button:text-is("Test")');
+    await expect.poll(captureOpen).toBe(true);
+    await window.click('dialog[open] [aria-label=Close]');
+    await expect.poll(captureOpen).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 it('plays Orbit with a still target when motion is reduced', async () => {
   const { app, window, errors } = await launch({ camera: 'none' });
   try {

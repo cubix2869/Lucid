@@ -139,6 +139,26 @@ describe('resuming with an old baseline', () => {
     expect(h.snap.camera.status).toBe('watching');
   });
 
+  it('says so when nobody is in view after a resume', () => {
+    const h = new Harness().begin().run(5_000);
+    h.send({ type: 'pause' }).run(20_000, null).send({ type: 'resume' }).cameraUp();
+    h.run(1_000, { quality: 'no-face' });
+    expect(h.snap.camera.status).toBe('settling');
+    h.run(5_000, { quality: 'no-face' });
+    expect(h.snap.camera.status).toBe('unclear');
+    h.run(5_000);
+    expect(h.snap.camera.status).toBe('watching');
+  });
+
+  it('remembers when a face was last seen, so that a forgotten session can let the Mac sleep', () => {
+    const h = new Harness().begin().run(5_000);
+    expect(h.now - h.controller.lastSign).toBeLessThan(200);
+    h.run(minutes(3), { quality: 'no-face' });
+    expect(h.now - h.controller.lastSign).toBeGreaterThan(minutes(3) - 500);
+    h.send({ type: 'pause' }).send({ type: 'resume' });
+    expect(h.now - h.controller.lastSign).toBeLessThan(200);
+  });
+
   it('shows the window when resuming from the menu bar needs a calibration, and only then', () => {
     const h = new Harness().begin().run(5_000);
     h.send({ type: 'pause' }).send({ type: 'resume' });

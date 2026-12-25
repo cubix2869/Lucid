@@ -76,7 +76,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 - The thresholds were checked against a rendered 3D head with five eyelid shapes and a few portraits, not a range of people. With very low eyelids, Lucid may miss a real closure while your head is tilted.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
-- During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
+- During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
 
 ## Check it on your Mac
 

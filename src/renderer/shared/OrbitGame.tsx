@@ -122,7 +122,7 @@ export function OrbitGame({ size, practice = false, onFinish }: OrbitGameProps) 
               <span>{practice ? 'Practice round' : 'Back to studying'}</span>
             </>
           ) : (
-            showing && <span>{feedback[showing]}</span>
+            showing && <span>{still && showing === 'miss' ? 'A little early.' : feedback[showing]}</span>
           )}
         </div>
       </Halo>

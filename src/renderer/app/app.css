@@ -91,6 +91,10 @@ body {
   letter-spacing: -0.025em;
 }
 
+.score-number {
+  font-variant-numeric: proportional-nums;
+}
+
 .time {
   font-variant-numeric: tabular-nums;
   line-height: 1;

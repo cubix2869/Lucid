@@ -103,11 +103,14 @@ export class SessionController {
   private cameraOpen = false;
   private cameraToken = 0;
   private cameraReady = false;
+  private cameraReadyAt = 0;
   private cameraError: CameraError | null = null;
   private cameraTest = false;
   /** Samples collected to confirm that an old baseline still fits. */
   private baselineCheck: FaceSample[] | null = null;
+  private baselineCheckSince = 0;
   private baselineStale = false;
+  private faceSeenAt = -Infinity;
   private closeNotice = false;
   private counter = 0;
   private lastStatus: Snapshot['camera']['status'] = 'off';
@@ -126,6 +129,11 @@ export class SessionController {
 
   get hasSession(): boolean {
     return inSession(this.phase);
+  }
+
+  /** When a face was last seen or studying last began, in monotonic time. */
+  get lastSign(): number {
+    return this.faceSeenAt;
   }
 
   get episodeCount(): number {
@@ -296,6 +304,7 @@ export class SessionController {
 
   cameraStarted(token: number, devices: CameraDevice[]): void {
     if (token !== this.cameraToken || !this.cameraOpen) return;
+    if (!this.cameraReady) this.cameraReadyAt = this.ports.now();
     this.cameraReady = true;
     this.cameraError = null;
     this.ports.store.updateSettings({ devices });
@@ -313,6 +322,7 @@ export class SessionController {
 
   cameraSample(token: number, sample: FaceSample): void {
     if (token !== this.cameraToken || !this.cameraOpen) return;
+    if (sample.quality === 'ok') this.faceSeenAt = this.ports.now();
     const { session } = this;
     if (this.phase === 'calibrating') return this.calibrationSample(sample);
     if (this.phase !== 'studying' || !session?.detector || !session.baseline) return;
@@ -377,7 +387,9 @@ export class SessionController {
   private study(): void {
     this.calibration = null;
     this.pauseReason = null;
-    this.session?.clock.start(this.ports.now());
+    const now = this.ports.now();
+    this.faceSeenAt = now;
+    this.session?.clock.start(now);
     this.changed();
   }
 
@@ -440,6 +452,7 @@ export class SessionController {
     }
     this.go('resume');
     this.baselineCheck = [];
+    this.baselineCheckSince = this.ports.now();
     this.startCamera(false);
     this.study();
   }
@@ -676,7 +689,11 @@ export class SessionController {
     if (!this.cameraReady) return 'starting';
     if (this.phase !== 'studying' || !this.session?.detector) return 'settling';
     if (this.baselineStale) return 'view-changed';
-    if (this.baselineCheck) return 'settling';
+    if (this.baselineCheck) {
+      // The camera takes a moment to open, so allow for that too.
+      const waited = now - Math.max(this.baselineCheckSince, this.cameraReadyAt);
+      return waited > config.quality.unclearAfterMs + config.quality.settleMs ? 'unclear' : 'settling';
+    }
     return this.session.detector.status(this.session.clock.elapsed(now));
   }
 
