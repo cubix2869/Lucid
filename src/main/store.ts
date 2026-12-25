@@ -5,7 +5,8 @@ import { defaultSettings, type CameraDevice, type SessionRecord, type Settings }
 
 /**
  * Small JSON files in the app's own data folder: settings, session summaries,
- * and the summary so far of a session that has not ended. No frames, landmarks or eye measurements are ever written.
+ * and the summary so far of a session that has not ended. No frames, landmarks
+ * or eye measurements are ever written.
  */
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -107,8 +108,12 @@ export class Store {
 
   /** The running session's summary so far, or null once it has ended. */
   saveDraft(record: SessionRecord | null): void {
-    if (record) this.write(DRAFT, record);
-    else rmSync(join(this.folder, DRAFT), { force: true });
+    if (record) return this.write(DRAFT, record);
+    try {
+      rmSync(join(this.folder, DRAFT), { force: true });
+    } catch (error) {
+      console.error(`Could not remove ${DRAFT}`, error);
+    }
   }
 
   /** A draft that is still here at startup belongs to a session that was cut off. */
