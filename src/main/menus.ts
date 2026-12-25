@@ -1,6 +1,7 @@
 import { Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
 import { join } from 'node:path';
 import { formatClock } from '../core/format';
+import { cuesShownOn } from '../core/session';
 import type { CameraStatus, Command, Snapshot } from '../shared/types';
 
 const cameraLabels: Record<CameraStatus, string> = {
@@ -37,7 +38,7 @@ function sessionItems(s: Snapshot, actions: MenuActions): MenuItemConstructorOpt
     {
       label: 'Camera Cues',
       type: 'checkbox',
-      checked: active ? s.camera.status !== 'off' && s.camera.status !== 'failed' : s.settings.cameraCues,
+      checked: cuesShownOn(s),
       enabled: s.phase !== 'paused' && s.phase !== 'playing',
       click: (item) => actions.send({ type: 'set-cues', on: item.checked }),
     },
@@ -137,7 +138,7 @@ export class SessionTray {
     this.title = title;
 
     // Rebuilding would close an open menu, so do it only when an item changes.
-    const signature = JSON.stringify([s.phase, s.camera.status, s.writing, s.muted]);
+    const signature = JSON.stringify([s.phase, s.camera.status, s.settings.cameraCues, s.writing, s.muted]);
     if (signature === this.signature) return;
     this.signature = signature;
     const state = { studying: 'Studying', paused: 'Paused', playing: 'Orbit', calibrating: 'Calibrating' };

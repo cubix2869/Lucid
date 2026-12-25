@@ -1,3 +1,5 @@
+import type { Snapshot } from '../shared/types';
+
 /** The session state machine. Side effects live in the controller. */
 
 export type SessionPhase =
@@ -49,3 +51,7 @@ export function transition(phase: SessionPhase, event: SessionEvent): SessionPha
 /** Phases that belong to an unfinished session. */
 export const inSession = (phase: SessionPhase): boolean =>
   phase === 'calibrating' || phase === 'studying' || phase === 'paused' || phase === 'playing';
+
+/** Whether to show camera cues as on: while studying the camera itself, otherwise the preference. */
+export const cuesShownOn = ({ phase, camera, settings }: Snapshot): boolean =>
+  phase === 'studying' ? camera.status !== 'off' && camera.status !== 'failed' : settings.cameraCues;

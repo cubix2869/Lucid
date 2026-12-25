@@ -134,6 +134,41 @@ it('shows a prompt above an open sheet, and closes the sheet for the game', asyn
   }
 });
 
+it('offers the same choices in the menus, and opens Settings without a window', async () => {
+  const { app, window, until, send, errors } = await launch({ camera: 'simulated' });
+  const cues = () =>
+    app.evaluate(({ Menu }) => {
+      const items = Menu.getApplicationMenu()!.items.flatMap((m) => m.submenu?.items ?? []);
+      const { checked, enabled } = items.find((m) => m.label === 'Camera Cues')!;
+      return { checked, enabled };
+    });
+  try {
+    expect(await cues()).toEqual({ checked: true, enabled: true });
+    await window.click('text=Start session');
+    // The camera is still closed at the privacy question, but cues are wanted.
+    await window.waitForSelector('text=Allow camera');
+    expect(await cues()).toEqual({ checked: true, enabled: true });
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying');
+    await send({ type: 'pause' });
+    expect(await cues()).toEqual({ checked: true, enabled: false });
+    await send({ type: 'resume' });
+    await send({ type: 'set-cues', on: false });
+    expect(await cues()).toEqual({ checked: false, enabled: true });
+
+    const opened = app.waitForEvent('window');
+    await app.evaluate(({ BrowserWindow, Menu }) => {
+      BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!.destroy();
+      const items = Menu.getApplicationMenu()!.items.flatMap((m) => m.submenu?.items ?? []);
+      items.find((m) => m.label === 'Settings…')!.click();
+    });
+    await (await opened).waitForSelector('dialog[open] >> text=Sensitivity');
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
+
 it('does not return to a practice game that a session interrupted', async () => {
   const { app, window, until, send, errors } = await launch({ camera: 'none' });
   try {

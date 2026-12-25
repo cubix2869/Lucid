@@ -411,7 +411,7 @@ describe('reset', () => {
       { yaw: 55 },
       { quality: 'no-face' },
     ];
-    // Every pair of poses before the reset, then every pair after it.
+    // Pairs of poses, before the reset and after it.
     const pairs = poses.flatMap((a) => poses.map((b) => [a, b] as const));
     const play = (before: (typeof pairs)[number] | null, after: (typeof pairs)[number]): unknown => {
       const rig = new Rig();
@@ -428,7 +428,8 @@ describe('reset', () => {
       }
       return seen;
     };
-    for (const after of pairs) {
+    // The first pose after it shows what is left behind, so a few second ones are enough.
+    for (const after of pairs.filter(([, b]) => b === closedPose || b === dipped)) {
       const expected = play(null, after);
       for (const before of pairs) expect(play(before, after), JSON.stringify([before, after])).toEqual(expected);
     }

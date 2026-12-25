@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { inSession } from '../../core/session';
+import { cuesShownOn, inSession } from '../../core/session';
 import type { Snapshot } from '../../shared/types';
 import { calibrationHints, cameraErrors, eyeCheckText } from './copy';
 import { Preview } from './Preview';
@@ -24,7 +24,6 @@ export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPract
   const active = inSession(phase);
   const canTest = phase === 'idle' || phase === 'complete';
   const canPractice = canTest || phase === 'paused';
-  const cuesOn = phase === 'studying' ? camera.status !== 'off' && camera.status !== 'failed' : settings.cameraCues;
 
   // Leaving Settings always closes a camera test.
   useEffect(() => () => send({ type: 'test-camera', on: false }), []);
@@ -35,7 +34,7 @@ export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPract
       <Row label="Camera cues" note="Notices long blinks and head dips during a session.">
         <Switch
           label="Camera cues"
-          checked={cuesOn}
+          checked={cuesShownOn(snapshot)}
           disabled={phase === 'playing'}
           onChange={(on) => send({ type: 'set-cues', on })}
         />
