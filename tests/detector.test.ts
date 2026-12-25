@@ -120,9 +120,15 @@ describe('long closure', () => {
     expect(new Rig().hold(2_800, closedPose).hold(4_000).quiet()).toHaveLength(1);
   });
 
-  it('uses hysteresis, so a flicker between the thresholds does not split a closure', () => {
-    const rig = new Rig().hold(900, closedPose).hold(300, { left: 0.6, right: 0.6, blink: 0.5 }).hold(900, closedPose);
+  it('uses hysteresis, so lids between the thresholds do not split a closure', () => {
+    const rig = new Rig().hold(900, closedPose).hold(300, { left: 0.6, right: 0.6, blink: 0.97 }).hold(900, closedPose);
     expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('bridges a flicker without clear evidence, but only a short one', () => {
+    const unclear = { left: 0.6, right: 0.6, blink: 0.5 };
+    expect(new Rig().hold(1_000, closedPose).hold(200, unclear).hold(1_000, closedPose).standard()).toHaveLength(1);
+    expect(new Rig().hold(1_000, closedPose).hold(700, unclear).hold(1_000, closedPose).standard()).toHaveLength(0);
   });
 
   it('merges cues until the eyes have been open and steady again', () => {
