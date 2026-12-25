@@ -46,6 +46,14 @@ describe('ordinary behaviour stays silent', () => {
     expect(rig.detector.episodes).toEqual([]);
   });
 
+  it('counts each blink once, however long', () => {
+    const record = { episodes: [], observed: [], blinks: 0, litMs: 0 };
+    const rig = new Rig();
+    rig.detector = new DrowsinessDetector(simulatedBaseline, record);
+    rig.hold(1_000).hold(100, closedPose).hold(1_000).hold(200, closedPose).hold(1_000).hold(900, closedPose).hold(1_000);
+    expect(record.blinks).toBe(3);
+  });
+
   it('ignores a long wink with either eye', () => {
     const rig = new Rig().hold(4_000, { left: 0.15, blink: 0.4 }).hold(2_000).hold(4_000, { right: 0.15, blink: 0.4 });
     expect(rig.cues).toEqual([]);
@@ -272,6 +280,15 @@ describe('head position', () => {
     expect(rig.cues).toEqual([]);
   });
 
+  it('records only the part of the closure that fell within the dip', () => {
+    const rig = new Rig().hold(8_000).hold(600, closedPose);
+    const dip = rig.t;
+    rig.hold(700, { ...closedPose, ...dipped }).hold(12_000, dipped);
+    const intervals = rig.detector.episodes.flatMap((e) => e.intervals);
+    expect(rig.standard()).toHaveLength(1);
+    expect(Math.min(...intervals.map((i) => i.start))).toBeGreaterThanOrEqual(dip);
+  });
+
   it('is ignored while writing on paper', () => {
     const rig = new Rig();
     rig.detector.setWriting(true);
@@ -327,6 +344,20 @@ describe('unknown data never becomes a closure', () => {
     expect(rig.cues).toEqual([]);
   });
 
+  it('forgets a slow closure from before the loss when the head then dips', () => {
+    const rig = new Rig().hold(900, closedPose).hold(1_000).hold(4_000, { quality: 'no-face' });
+    rig.hold(14_000, { drop: 0.28, pitchDown: 18 });
+    expect(rig.cues).toEqual([]);
+  });
+
+  it('starts from the first new frame after a loss, not from older ones', () => {
+    const rig = new Rig().hold(500, closedPose).hold(200, { quality: 'no-face' });
+    const { reading } = rig.detector.step(poseToSample(rig.t, restingPose));
+    expect(reading).toMatchObject({ usable: true, closed: false });
+    expect(reading.ratioLeft).toBeCloseTo(1);
+    expect(reading.ratioRight).toBeCloseTo(1);
+  });
+
   it('ignores repeated and backwards timestamps', () => {
     const rig = new Rig();
     rig.hold(1_000, closedPose);
@@ -351,6 +382,7 @@ describe('unknown data never becomes a closure', () => {
     const rig = new Rig();
     for (let i = 0; i < 300; i++, rig.t += 100) {
       rig.detector.step({ ...poseToSample(rig.t, restingPose), faceHeight: 90 });
+      if (i === 150) expect(rig.detector.status(rig.t)).toBe('unclear');
     }
     expect(rig.detector.status(rig.t)).toBe('view-changed');
     rig.hold(5_000);
@@ -365,6 +397,41 @@ describe('reset', () => {
     rig.hold(4_000).hold(900, closedPose).hold(3_000);
     expect(rig.detector.episodes).toHaveLength(1);
     expect(rig.standard()).toHaveLength(1);
+  });
+
+  it('leaves nothing behind that changes what comes next', () => {
+    const dipped = { drop: 0.28, pitchDown: 18 };
+    const poses: Partial<Pose>[] = [
+      {},
+      closedPose,
+      { left: 0.75, right: 0.6, blink: 0.3 },
+      dipped,
+      { ...closedPose, ...dipped },
+      { ...closedPose, pitchDown: 10, blink: 0.62 },
+      { yaw: 55 },
+      { quality: 'no-face' },
+    ];
+    // Every pair of poses before the reset, then every pair after it.
+    const pairs = poses.flatMap((a) => poses.map((b) => [a, b] as const));
+    const play = (before: (typeof pairs)[number] | null, after: (typeof pairs)[number]): unknown => {
+      const rig = new Rig();
+      if (before) rig.hold(1_000, before[0]).hold(1_000, before[1]);
+      else rig.t += 2_000;
+      rig.detector.reset();
+      rig.cues = [];
+      const seen: unknown[] = [];
+      for (const [ms, pose] of [[400, after[0]], [2_600, after[1]], [13_000, dipped]] as const) {
+        for (const end = rig.t + ms; rig.t < end; rig.t += 100) {
+          const { reading, cues } = rig.detector.step(poseToSample(rig.t, { ...restingPose, ...pose }));
+          seen.push([reading.reason, reading.closed, ...cues.filter((c) => c.level === 'standard').map((c) => c.kind)]);
+        }
+      }
+      return seen;
+    };
+    for (const after of pairs) {
+      const expected = play(null, after);
+      for (const before of pairs) expect(play(before, after), JSON.stringify([before, after])).toEqual(expected);
+    }
   });
 
   it('does not count eyes that were already closed', () => {
