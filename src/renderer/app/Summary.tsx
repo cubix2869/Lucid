@@ -23,6 +23,8 @@ export function Summary({ record, unsaved = false, reveal = false, onEdit, onDon
   const ring = useRingSize(!onDone ? 0.36 : window.innerHeight < 680 ? 0.33 : 0.41);
   const [open, setOpen] = useState(false);
   const details = useId();
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => done.current?.focus({ preventScroll: true }), []);
   const result = computeScore(record);
   const { score, type, productivity, alertness } = result;
   const issue = issueText(result);
@@ -75,7 +77,7 @@ export function Summary({ record, unsaved = false, reveal = false, onEdit, onDon
 
       <div className="button-row">
         {onDone && (
-          <button ref={(button) => button?.focus({ preventScroll: true })} className="button primary" onClick={onDone}>
+          <button ref={done} className="button primary" onClick={onDone}>
             Done
           </button>
         )}

@@ -804,6 +804,8 @@ export class SessionController {
     if (game.surface === 'panel') this.ports.surfaces.hidePanel();
     if (this.cameraOpen) this.ports.camera.setInference(true);
     this.study();
+    // Another camera was chosen meanwhile.
+    if (this.cameraOpen && !session.baseline) this.recalibrate();
   }
 
   private falseAlarm(id: number): void {

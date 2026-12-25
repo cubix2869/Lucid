@@ -295,6 +295,14 @@ describe('the game', () => {
     expect(h.snap.summary!.record.resets).toBe(0);
   });
 
+  it('calibrates for a camera that was chosen during the game', () => {
+    const h = playing().send({ type: 'set-device', id: 'other' });
+    expect(h.snap.phase).toBe('playing');
+    h.send({ type: 'game-finished', token: h.snap.game!.token, completed: true });
+    expect(h.snap).toMatchObject({ phase: 'calibrating', calibration: { step: 'starting', inSession: true } });
+    expect(h.cameraUp().run(4_300).snap.phase).toBe('studying');
+  });
+
   it('recovers if the game never reports back', () => {
     const h = playing().run(31_000);
     expect(h.snap.phase).toBe('studying');

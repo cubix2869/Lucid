@@ -69,6 +69,8 @@ it('runs a session from Start to Score, with Orbit in the panel', async () => {
     expect(await window.textContent('.score-number')).toBe('100');
     await window.click('text=How it’s calculated');
     await window.waitForSelector('text=Camera coverage');
+    // The keyboard stays on the button that was pressed.
+    expect(await window.evaluate(() => document.activeElement?.textContent)).toBe('How it’s calculated');
     await window.click('text=Done');
     await window.waitForSelector('text=Start session');
     expect(errors).toEqual([]);
