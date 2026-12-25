@@ -86,6 +86,8 @@ The limits were tuned on these same clips, so expect somewhat worse on new faces
 
 **Eyes shut on purpose.** Two student projects on GitHub ([one](https://github.com/suriya2405/Drowsiness-Detection-using-CNN-and-LSTM), [two](https://github.com/NguyenBuiQuanqHuy/Driver-Drowsiness)) have short webcam and phone clips of people acting. No limit was tuned on them. In 68 clips the eyes visibly shut and stay shut, and Lucid noticed 63. The five it missed are all one person whose glasses catch the light. In 60 clips of people simply sitting there, and 10 of people looking away, it saw no closure. Most of the shut-eye clips begin with the eyes already shut, so a moment of the same person awake was put in front.
 
+**Nodding off with the head falling.** The second project also has 10 clips in which people act this out. Their head falls forward, usually within half a second of the eyes shutting, which hides the eyes, and Lucid noticed none of them. From the camera this looks like bending over a book, so it counts as unknown time. For a cue, the eyes must be seen shut for at least 0.65 seconds before the head goes down, and the head must stay down for 12 seconds.
+
 **Varied faces.** The face model and detector ran on 1,363 short clips of 91 actors aged 20 to 74 from [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License; none of it is in this repository). They speak in neutral, happy, sad, angry, fearful and disgusted moods. Nobody got a false cue. Some close their eyes for about a second as they act, and Lucid noticed all 13 of those that began within a clip.
 
 The clips hold no longer closures. So for each person who blinked fully, one frame with shut eyes was held for three seconds, with camera grain added:
