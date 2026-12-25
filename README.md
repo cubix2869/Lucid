@@ -80,9 +80,8 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 ## Check it on your Mac
 
-Every push runs these checks on GitHub's Macs, on macOS 26 and 27:
+Every push runs the unit tests, including the worked example that scores 81, and then these checks on GitHub's Macs. The packaged app is checked on macOS 26, and the rest on 26 and 27.
 
-- The unit tests, including the worked example that scores 81.
 - The packaged app starts, loads its bundled model with the network cut off, and calibrates.
 - With the window minimized, the real face model watches a rendered face at 9 to 10 frames per second. It notices the one long closure, and ignores blinks, a glance down and an empty chair.
 - The app in front stays in front while the card shows, when "Play" is clicked, and during Orbit. It gets its keyboard back afterwards. This holds for a window and for a full-screen app.
