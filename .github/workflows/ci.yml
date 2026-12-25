@@ -1,36 +1,9 @@
 name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
+on: { push: { branches: [mac-probe] } }
+permissions: { contents: read }
 jobs:
-  core:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-
-  mac-tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS 26, and the image that runs macOS 27.
-        os: [macos-26, xcode-27]
-    runs-on: ${{ matrix.os }}
+  probe:
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -38,48 +11,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: which ffmpeg || brew install ffmpeg
-      - run: sw_vers
-      - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: test-output-${{ matrix.os }}
-          path: |
-            e2e/.cache/*.png
-            e2e/.cache/*.json
-          include-hidden-files: true
-
-  mac-package:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci
-      - run: npm run package
-      - name: Check the bundle
-        run: |
-          codesign --verify --deep --strict --verbose=2 release/mac-arm64/Lucid.app
-          plutil -p release/mac-arm64/Lucid.app/Contents/Info.plist | grep -i camera
-          du -sh release/mac-arm64/Lucid.app release/*.dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Lucid-mac-arm64
-          path: release/*.dmg
-      - run: which ffmpeg || brew install ffmpeg
-      - run: node e2e/face-video.mjs
-      - name: Check that no other program can run code as Lucid
-        run: |
-          app=release/mac-arm64/Lucid.app/Contents/MacOS/Lucid
-          ELECTRON_RUN_AS_NODE=1 $app -e 'console.log("HIJACKED")' > output.txt 2>&1 & first=$!
-          sleep 8; kill -0 $first; kill $first
-          $app --inspect=0 >> output.txt 2>&1 & second=$!
-          sleep 8; kill -0 $second; kill $second
-          cat output.txt
-          ! grep -E 'HIJACKED|Debugger listening' output.txt
-      - name: Test the packaged app
-        # Playwright drives the app through the debugger, so this copy allows it.
-        run: |
-          npx electron-builder --dir --publish never -c.electronFuses.enableNodeCliInspectArguments=true -c.directories.output=release/testable
-          LUCID_APP=$PWD/release/testable/mac-arm64/Lucid.app/Contents/MacOS/Lucid npx vitest run --config vitest.e2e.config.ts e2e/packaged.test.ts
+      - run: npm run build:dev && node e2e/face-video.mjs
+      - run: npx vitest run --config vitest.e2e.config.ts e2e/zz-mem.test.ts 2>&1 | grep -aE "MEM|FOOT|Error|Tests"
+      - run: python3 scratch/b.py && npm run build:dev
+      - run: npx vitest run --config vitest.e2e.config.ts e2e/zz-mem.test.ts 2>&1 | grep -aE "MEM|FOOT|Error|Tests"
