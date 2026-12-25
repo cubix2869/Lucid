@@ -1,7 +1,7 @@
 import { closedPose, poseToSample, restingPose, type Pose } from '../src/core/simulation';
 import { SessionController, type ControllerPorts } from '../src/main/controller';
 import { config } from '../src/shared/config';
-import { defaultSettings, type Command, type SessionRecord, type Settings } from '../src/shared/types';
+import { defaultSettings, type Command, type SessionRecord, type Settings, type Snapshot } from '../src/shared/types';
 
 /** Runs the real controller against a fake clock, camera, windows and store. */
 export class Harness {
@@ -15,6 +15,8 @@ export class Harness {
   panelWorks = true;
   panel: 'hidden' | 'prompt' | 'game' = 'hidden';
   notifications = 0;
+  /** The last state that was sent to the windows. */
+  shown: Snapshot | null = null;
   controller: SessionController;
 
   constructor(options: { settings?: Partial<Settings>; simulation?: boolean } = {}) {
@@ -53,7 +55,7 @@ export class Harness {
       now: () => this.now,
       wallNow: () => 1_700_000_000_000 + this.now,
       newId: () => `session-${++id}`,
-      onChange: () => {},
+      onChange: (snapshot) => void (this.shown = snapshot),
       simulation: options.simulation ?? false,
     };
     this.controller = new SessionController(ports);
@@ -61,6 +63,11 @@ export class Harness {
 
   get snap() {
     return this.controller.snapshot();
+  }
+
+  /** What the windows know, and what is true now. The windows count active time themselves. */
+  get views(): { shown: unknown; actual: unknown } {
+    return { shown: { ...this.shown, activeMs: 0 }, actual: { ...this.snap, activeMs: 0 } };
   }
 
   send(command: Command): this {

@@ -410,3 +410,99 @@ describe('a session that is cut off', () => {
     expect(h.draft).toBeNull();
   });
 });
+
+describe('choices', () => {
+  const dipped = { drop: 0.28, pitchDown: 18 };
+  const dip = (h: Harness): Harness =>
+    h.run(8_000, dipped).run(900, { ...closedPose, ...dipped }).run(8_000, dipped);
+
+  it('turn the head position cue off while writing, also after a new calibration, until the session ends', () => {
+    expect(dip(new Harness().begin().run(minutes(2))).snap.prompt?.kind).toBe('head-dip');
+    const h = new Harness().begin().run(minutes(2)).send({ type: 'set-writing', on: true });
+    expect(dip(h).snap.prompt).toBeNull();
+    h.send({ type: 'recalibrate' }).cameraUp().run(4_300);
+    expect(h.snap).toMatchObject({ phase: 'studying', writing: true });
+    expect(dip(h).snap.prompt).toBeNull();
+    expect(h.controller.episodeCount).toBe(0);
+    expect(h.send({ type: 'end' }).snap.writing).toBe(false);
+  });
+
+  it('keep the prompt open while its menu is in use', () => {
+    const h = new Harness().begin().run(minutes(2)).longClosure();
+    const { id } = h.snap.prompt!;
+    h.send({ type: 'prompt-hold', id: id + 1 }).run(5_000).send({ type: 'prompt-hold', id }).run(29_000);
+    expect(h.snap.prompt?.id).toBe(id);
+    expect(h.run(1_500).snap.prompt).toBeNull();
+  });
+
+  it('answer only the prompt they were made for', () => {
+    const h = new Harness().begin().run(minutes(2)).longClosure();
+    const id = h.snap.prompt!.id;
+    for (const type of ['prompt-dismiss', 'prompt-break', 'prompt-play', 'prompt-false-alarm'] as const) {
+      h.send({ type, id: id + 1 });
+    }
+    expect(h.snap).toMatchObject({ phase: 'studying', prompt: { id } });
+    expect(h.send({ type: 'prompt-dismiss', id }).snap.prompt).toBeNull();
+    expect(h.panel).toBe('hidden');
+  });
+
+  it('are remembered', () => {
+    const h = new Harness().send({ type: 'set-sensitivity', value: 'quiet' }).send({ type: 'set-history', on: false });
+    expect(h.snap.settings).toMatchObject({ sensitivity: 'quiet', historyEnabled: false });
+    h.controller.explainClose();
+    expect(h.snap.closeNotice).toBe(true);
+    h.send({ type: 'close-notice-seen', keep: false });
+    expect(h.snap).toMatchObject({ closeNotice: false, settings: { closeExplained: false } });
+    h.controller.explainClose();
+    expect(h.send({ type: 'close-notice-seen', keep: true }).snap.settings.closeExplained).toBe(true);
+  });
+
+  it('count as a preference only when the camera is declined at the privacy question', () => {
+    const asked = new Harness({ settings: { cameraExplained: false } }).send({ type: 'start' }).send({ type: 'timer-only' });
+    expect(asked.snap).toMatchObject({ phase: 'studying', settings: { cameraCues: false } });
+    const once = new Harness().send({ type: 'start' }).send({ type: 'timer-only' });
+    expect(once.snap).toMatchObject({ phase: 'studying', settings: { cameraCues: true } });
+  });
+});
+
+describe('late and early events', () => {
+  it('ignores a camera that was already closed', () => {
+    const h = new Harness().begin().run(minutes(2));
+    const old = h.camera.token;
+    h.send({ type: 'pause' }).send({ type: 'resume' }).cameraUp().run(6_000);
+    h.controller.cameraFailed(old, 'busy');
+    h.controller.cameraStarted(old, [{ id: 'x', label: 'Old' }]);
+    expect(h.camera.open).toBe(true);
+    expect(h.snap).toMatchObject({ camera: { status: 'watching', error: null }, settings: { devices: [] } });
+  });
+
+  it('reuses the baseline after a short pause late in a session', () => {
+    const h = new Harness().begin().run(minutes(40)).send({ type: 'pause' });
+    h.now += minutes(5);
+    expect(h.send({ type: 'resume' }).snap.phase).toBe('studying');
+  });
+
+  it('gives somebody who walked off the full 90 seconds to return', () => {
+    const h = new Harness().send({ type: 'start' }).cameraUp().run(13_000, { quality: 'no-face' });
+    expect(h.snap.calibration?.step).toBe('stalled');
+    expect(h.run(85_000, { quality: 'no-face' }).camera.open).toBe(true);
+    expect(h.run(8_000, { quality: 'no-face' }).camera.open).toBe(false);
+  });
+
+  it('does not count a game that never reported back', () => {
+    const h = new Harness().begin().run(minutes(2)).longClosure();
+    h.send({ type: 'prompt-play', id: h.snap.prompt!.id }).run(31_000);
+    expect(h.snap.phase).toBe('studying');
+    expect(h.send({ type: 'end' }).snap.summary?.record.resets).toBe(0);
+  });
+
+  it('closes everything on quitting, whatever was going on', () => {
+    const h = new Harness().begin().run(minutes(2)).longClosure();
+    h.controller.shutdown();
+    expect(h.camera.open).toBe(false);
+    expect(h.panel).toBe('hidden');
+    const testing = new Harness().send({ type: 'test-camera', on: true });
+    testing.controller.shutdown();
+    expect(testing.camera.open).toBe(false);
+  });
+});

@@ -48,6 +48,11 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps 
       { type: 'prompt-break', id: prompt },
       { type: 'prompt-dismiss', id: prompt },
       { type: 'prompt-false-alarm', id: prompt },
+      { type: 'prompt-hold', id: prompt },
+      { type: 'set-goal', goal: pick(['', 'Read']) },
+      { type: 'set-sensitivity', value: pick(['standard', 'quiet']) },
+      { type: 'set-history', on: next() > 0.3 },
+      { type: 'close-notice-seen', keep: next() > 0.5 },
       { type: 'game-finished', token: pick([...games, 0]), completed: next() > 0.5 },
       { type: 'answer', productivity: pick([null, 0, 50, 100]) },
       { type: 'edit-answer' },
@@ -71,11 +76,14 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps 
     else if (dice < 0.5) h.controller.cameraStarted(pick(tokens), []);
     else if (dice < 0.53) h.controller.cameraFailed(pick(tokens), 'busy');
     else if (dice < 0.56) h.controller.systemPause();
-    else if (dice < 0.75) h.run(2_300, closedPose).run(200);
+    else if (dice < 0.75) h.run(2_600, closedPose).run(200);
     else {
       h.cameraUp().run(pick([500, 5_000, 70_000]));
     }
 
+    // Only the tracking status depends on time alone, and ticks report it.
+    if (h.controller.needsTick) h.controller.tick();
+    if (h.shown) expect(h.views.shown, `step ${step} after ${history.slice(-3).join(' > ')}`).toEqual(h.views.actual);
     const after = h.snap;
     const { phase } = after;
     const context = `step ${step}, ${history.slice(-5).join(' > ')} > ${phase}`;
