@@ -1,4 +1,5 @@
 import type { CalibrationHint } from '../../core/calibration';
+import type { EyeCheckStep } from '../../core/eyeCheck';
 import type { ScoreResult, ScoreType } from '../../core/score';
 import type { CameraError } from '../../shared/types';
 
@@ -22,6 +23,14 @@ export const calibrationHints: Record<CalibrationHint, string> = {
   'turn-to-screen': 'Turn to face the screen.',
   'move-closer': 'Move a little closer.',
   'open-eyes': 'Look at the screen as you normally would.',
+};
+
+export const eyeCheckText: Record<EyeCheckStep, string | null> = {
+  // The calibration hint says what to do.
+  open: null,
+  shut: 'Now close your eyes for three seconds.',
+  seen: 'Lucid can tell when your eyes are shut.',
+  missed: 'Lucid can’t tell when your eyes are shut. More light, sitting closer or glasses with thinner frames may help.',
 };
 
 export const scoreLabels: Record<ScoreType, string> = {

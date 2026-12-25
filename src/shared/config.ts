@@ -94,6 +94,14 @@ export const config = {
     repeatedWindowMs: 35_000,
   },
 
+  /** The camera test in Settings. */
+  eyeCheck: {
+    /** Eyes seen shut for this long pass the test. */
+    shutMs: 1_000,
+    /** Suggest what may be in the way after this long without noticing. */
+    missedAfterMs: 9_000,
+  },
+
   posture: {
     /** Downward face movement as a fraction of the baseline face height. */
     dropFraction: 0.2,

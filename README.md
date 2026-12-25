@@ -69,11 +69,30 @@ The corner panel is a non-activating macOS panel. On macOS 27, Electron's own pa
 
 Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `history.json`. While a session runs, `unfinished.json` holds its summary so far, so that a crash or a flat battery costs a minute at most.
 
+## Who it was checked on
+
+The face model and detector ran on 727 short clips of 91 actors aged 20 to 74 from [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License; none of it is in this repository). They speak in neutral, happy, sad and angry moods. Nobody got a false cue or a closure of 0.65 seconds or more. The clips hold no long closures, so this table asks a stricter question: how many full *blinks*, which are over in a moment, already look shut enough to start one?
+
+| Group | People | Full blinks | Look shut |
+| --- | --- | --- | --- |
+| African American | 22 | 111 | 80% |
+| Asian | 7 | 32 | 88% |
+| Caucasian | 61 | 209 | 73% |
+| Women | 43 | 208 | 79% |
+| Men | 48 | 153 | 74% |
+| Aged 20 to 34 | 50 | 215 | 80% |
+| Aged 35 to 54 | 29 | 105 | 66% |
+| Aged 55 and over | 12 | 41 | 93% |
+
+Four people could not be calibrated from their clips, three of them because they moved too much.
+
+For the people who blinked most, shadow and glasses were then drawn onto the footage. The share of shut frames that stay shut to Lucid was 98% or more with one side of the face in deep shadow, 87% with ordinary-sized dark frames, 57% with small thin frames and glare, and only 7% with small thick frames close to the eyes. None of these caused a false cue. Drawn glasses are not real ones, so if you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
+
 ## Limits
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
 - When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
-- The thresholds were checked on footage of a few people, not a wide range, and the dim rooms were made by darkening that footage and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, or while your head is tilted.
+- Long closures were checked on footage of a few people only, and the dim rooms were made by darkening that footage and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, behind small thick glasses, or while your head is tilted.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
@@ -89,7 +108,7 @@ Every push runs the unit tests, including the worked example that scores 81, and
 
 These need a person and a real camera, and are **not verified yet**:
 
-- [ ] Start a session with your own camera, and with glasses if you wear them, in the light you study in.
+- [ ] In Settings, press Test next to the camera, with glasses if you wear them, in the light you study in. Close your eyes when it asks. It should say that it can tell.
 - [ ] Blink, stretch, drink and write on paper for ten minutes. Nothing should appear.
 - [ ] After the first minute, sit safely and close your eyes for three seconds. The card should appear in the corner, without taking the keyboard.
 - [ ] Check that the green camera light goes out after Pause, End and Quit.

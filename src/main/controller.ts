@@ -3,6 +3,7 @@ import { ActiveClock } from '../core/activeClock';
 import { summarizeBlocks } from '../core/blocks';
 import { calibrationHint, Calibrator } from '../core/calibration';
 import { DrowsinessDetector, type EvidenceRecord, type Reading } from '../core/detector';
+import { EyeCheck } from '../core/eyeCheck';
 import { PromptPolicy, type Decision } from '../core/promptPolicy';
 import { inSession, transition, type SessionEvent, type SessionPhase } from '../core/session';
 import { median } from '../core/stats';
@@ -109,6 +110,7 @@ export class SessionController {
   private cameraReadyAt = 0;
   private cameraError: CameraError | null = null;
   private cameraTest = false;
+  private eyeCheck: EyeCheck | null = null;
   /** Samples collected to confirm that an old baseline still fits. */
   private baselineCheck: FaceSample[] | null = null;
   private baselineCheckSince = 0;
@@ -170,6 +172,7 @@ export class SessionController {
       muted: this.session?.policy.muted ?? false,
       settings: this.ports.store.settings(),
       cameraTest: this.cameraTest,
+      eyeCheck: this.cameraTest && this.eyeCheck ? { step: this.eyeCheck.step, hint: this.eyeCheck.hint } : null,
       closeNotice: this.closeNotice,
       simulation: this.ports.simulation,
     };
@@ -330,6 +333,10 @@ export class SessionController {
     if (sample.quality === 'ok') this.faceSeenAt = this.ports.now();
     const { session } = this;
     if (this.phase === 'calibrating') return this.calibrationSample(sample);
+    if (this.cameraTest) {
+      if (this.eyeCheck?.add(sample)) this.changed();
+      return;
+    }
     if (this.phase !== 'studying' || !session?.detector || !session.baseline) return;
     if (this.baselineCheck) return this.checkBaseline(sample, session.baseline);
     if (this.baselineStale) return;
@@ -690,7 +697,10 @@ export class SessionController {
     // A different camera sees a different face, so the baseline must be redone.
     if (this.phase === 'studying' && this.cameraOpen) return this.recalibrate();
     if (this.phase === 'calibrating' && this.calibration?.step !== 'consent') return this.openForCalibration();
-    if (this.cameraTest) this.startCamera(true);
+    if (this.cameraTest) {
+      this.eyeCheck = new EyeCheck();
+      this.startCamera(true);
+    }
     this.changed();
   }
 
@@ -698,6 +708,7 @@ export class SessionController {
     if (on === this.cameraTest) return;
     if (on && this.phase !== 'idle' && this.phase !== 'complete') return;
     this.cameraTest = on;
+    this.eyeCheck = on ? new EyeCheck() : null;
     if (on) {
       this.ports.store.updateSettings({ cameraExplained: true });
       this.startCamera(true);

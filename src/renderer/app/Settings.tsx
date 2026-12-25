@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { inSession } from '../../core/session';
 import type { Snapshot } from '../../shared/types';
-import { cameraErrors } from './copy';
+import { calibrationHints, cameraErrors, eyeCheckText } from './copy';
 import { Preview } from './Preview';
 import { Switch } from './Switch';
 
@@ -20,7 +20,7 @@ function Row({ label, note, children }: { label: string; note?: ReactNode; child
 }
 
 export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPractice(): void }) {
-  const { settings, phase, camera, cameraTest, muted, writing } = snapshot;
+  const { settings, phase, camera, cameraTest, eyeCheck, muted, writing } = snapshot;
   const active = inSession(phase);
   const canTest = phase === 'idle' || phase === 'complete';
   const canPractice = canTest || phase === 'paused';
@@ -92,6 +92,11 @@ export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPract
           <Preview className="camera-test-video" />
           {camera.status === 'starting' && <span>Starting the camera…</span>}
         </div>
+      )}
+      {eyeCheck && camera.status !== 'starting' && (
+        <p className="eye-check" data-step={eyeCheck.step} role="status">
+          {eyeCheckText[eyeCheck.step] ?? calibrationHints[eyeCheck.hint]}
+        </p>
       )}
       <Row
         label="Sensitivity"

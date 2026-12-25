@@ -660,6 +660,21 @@ select {
   color: var(--text-2);
 }
 
+.eye-check {
+  margin: -4px 0 16px;
+  color: var(--text-2);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.eye-check[data-step='shut'] {
+  color: var(--text);
+}
+
+.eye-check[data-step='seen'] {
+  color: var(--ice);
+}
+
 .camera-test-video {
   position: absolute;
   width: 100%;

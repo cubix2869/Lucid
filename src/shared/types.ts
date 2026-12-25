@@ -1,5 +1,6 @@
 import type { CalibrationHint } from '../core/calibration';
 import type { TrackingStatus } from '../core/detector';
+import type { EyeCheckStep } from '../core/eyeCheck';
 import type { PromptOffer } from '../core/promptPolicy';
 import type { SessionPhase } from '../core/session';
 import type { CueKind, Sensitivity } from '../core/types';
@@ -94,6 +95,7 @@ export interface Snapshot {
   settings: Settings;
   /** A camera test is open from Settings. */
   cameraTest: boolean;
+  eyeCheck: { step: EyeCheckStep; hint: CalibrationHint } | null;
   closeNotice: boolean;
   simulation: boolean;
 }

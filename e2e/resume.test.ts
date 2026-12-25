@@ -32,7 +32,7 @@ it('releases the real camera on Pause and End, and resumes without calibrating a
   expect(contactedHosts(data)).toEqual([]);
 });
 
-it('closes a camera test with Settings, or when the window is hidden', async () => {
+it('tests the camera and the eyes, and closes with Settings or when the window is hidden', async () => {
   const { app, window, errors } = await launch({ camera: 'video' });
   const captureOpen = () => app.windows().some((p) => p.url().includes('capture.html'));
   try {
@@ -55,6 +55,10 @@ it('closes a camera test with Settings, or when the window is hidden', async () 
     });
     await window.click('button:text-is("Test")');
     await expect.poll(captureOpen, { timeout: 5_000 }).toBe(true);
+    // The person in the video shuts their eyes once in each pass.
+    await window.waitForSelector('text=Now close your eyes', { timeout: 30_000 });
+    await window.screenshot({ path: 'e2e/.cache/eye-check.png' });
+    await window.waitForSelector('text=Lucid can tell when your eyes are shut.', { timeout: 80_000 });
     await window.click('dialog[open] [aria-label=Close]');
     await expect.poll(captureOpen).toBe(false);
     expect(errors).toEqual([]);
