@@ -226,10 +226,10 @@ export const config = {
     minObservedMs: 120_000,
     minCoverage: 0.6,
     /**
-     * Everyone blinks. The rarest seen in footage was once a minute. If minMs in
-     * good light shows fewer than perMinute, something such as thick glasses hides them. Then shut
-     * eyes would look open too, so its camera time counts as unknown. A blink
-     * is a frame whose gap (see eye.shut) reaches this value.
+     * Everyone blinks. The rarest seen in footage was once a minute. If minMs
+     * in good light shows fewer than perMinute, something such as thick glasses
+     * hides them. Then shut eyes would look open too, so the camera time counts
+     * as unknown. A blink is a frame whose gap (see eye.shut) reaches this value.
      */
     blinks: { gap: 0.2, perMinute: 0.3, minMs: 300_000 },
     weights: { productivity: 0.6, alertness: 0.4 },
