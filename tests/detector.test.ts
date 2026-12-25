@@ -78,14 +78,46 @@ describe('ordinary behaviour stays silent', () => {
   });
 
   it('recognizes shut eyes at a tilted angle from the two signals together', () => {
-    const rig = new Rig().hold(2_300, { left: 0.17, right: 0.2, blink: 0.65, pitchDown: 14 }).hold(3_000);
+    const shut = { left: 0.17, right: 0.2, blink: 0.65, pitchDown: 14 };
+    const rig = new Rig().hold(4_000, { pitchDown: 14 }).hold(2_300, shut).hold(3_000);
     expect(rig.standard()).toHaveLength(1);
   });
 
   it('needs clearer signs of shut eyes when the head is tilted down', () => {
     const faint = { left: 0.2, right: 0.22, blink: 0.6 };
     expect(new Rig().hold(2_300, faint).hold(3_000).standard()).toHaveLength(1);
-    expect(new Rig().hold(2_300, { ...faint, pitchDown: 8 }).hold(3_000).cues).toEqual([]);
+    const tilted = new Rig().hold(4_000, { pitchDown: 12 }).hold(2_300, { ...faint, pitchDown: 12 }).hold(3_000);
+    expect(tilted.cues).toEqual([]);
+  });
+
+  describe('when a look down scores as high as shut eyes, as it does for some people', () => {
+    const low = { left: 0.18, right: 0.2, blink: 0.67, lookDown: 0.75 };
+
+    it('is told by the head, which moves together with the lids', () => {
+      const down = { ...low, pitchDown: 14 };
+      const rig = new Rig().hold(200, { ...low, pitchDown: 4 }).hold(6_000, down);
+      // A blink on the way, and then the eyes stay on the page.
+      rig.hold(300, { pitchDown: 14 }).hold(6_000, down).hold(3_000);
+      const aside = new Rig().hold(200, { ...low, yaw: 8 }).hold(4_000, { ...low, yaw: 18 }).hold(3_000);
+      for (const { cues, detector } of [rig, aside]) {
+        expect(cues).toEqual([]);
+        expect(detector.episodes).toEqual([]);
+      }
+    });
+
+    it('still notices the same eyes when the head stays, or sinks later', () => {
+      expect(new Rig().hold(2_300, low).hold(3_000).standard()).toHaveLength(1);
+      expect(new Rig().hold(1_000, low).hold(1_300, { ...low, pitchDown: 14 }).hold(3_000).standard()).toHaveLength(1);
+    });
+
+    it('starts afresh once the eyes are open in the new position', () => {
+      const rig = new Rig().hold(1_000, { ...low, pitchDown: 14 }).hold(4_000, { pitchDown: 14 });
+      expect(rig.hold(2_300, { ...low, pitchDown: 14 }).hold(3_000).standard()).toHaveLength(1);
+    });
+
+    it('notices clearly shut eyes even if the head moved with them', () => {
+      expect(new Rig().hold(2_300, { ...closedPose, left: 0.1, right: 0.1, pitchDown: 14 }).hold(3_000).standard()).toHaveLength(1);
+    });
   });
 
   it('counts lids that are clearly not shut as observed, and unclear ones as unknown', () => {

@@ -39,7 +39,7 @@ Every threshold, cooldown, weight and duration is in [`src/shared/config.ts`](sr
 
 - **Baseline.** Four seconds of usable frames give your own open-eye ratio for each eye, your head angle, and your face's size and position. It stays in memory for that session.
 - **Eyes.** The eye aspect ratio of each eye, relative to baseline, with separate thresholds for closing and opening. One bilateral closure of 1.8 seconds counts as a cue, and so do three closures of 0.65 seconds within 35 seconds.
-- **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart: a closure needs a score well above the eye ratio, for as long as it lasts, and more so while the head is tilted down. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
+- **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart: a closure needs a score well above the eye ratio, for as long as it lasts, and more so while the head is tilted down. For some people even that score is as high as for shut eyes. But people move the head as they look down, while it stays put as their eyes fall shut, so lids that come down together with the head need much stronger evidence. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
 - **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds. If the head sinks so far that the eyes can't be seen, they count as unknown, but the head is still followed.
 - **Only you.** If two people are in view, Lucid measures the one nearer to the camera and stays with them. When you step away, somebody behind your chair is never measured in your place.
 - **Unknown is unknown.** No face, bad light, a steep angle, a frozen feed or a gap over 350 ms never becomes a closure, and never counts as alert or drowsy.
@@ -72,27 +72,39 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 ## Who it was checked on
 
-The face model and detector ran on 1,363 short clips of 91 actors aged 20 to 74 from [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License; none of it is in this repository). They speak in neutral, happy, sad, angry, fearful and disgusted moods. Nobody got a false cue. Some close their eyes for about a second as they act, and Lucid noticed all 13 of those that began within a clip.
+**Really drowsy people.** The [SUST dataset](https://github.com/EsraKavalci/Sivas-University-of-Science-and-Technology-Driver-Drowsiness-Dataset) has phone clips of 19 drivers, recorded without acting, half of them while drowsy. In 162 minutes of the drowsy clips, Lucid saw 12 slow closures of 0.65 seconds or longer, and all were real. In 46 minutes of the others it saw none. The only closure long enough for a cue lasted 2.1 seconds, and it was the only cue.
+
+Drivers open their eyes again quickly, so 79 of their looks down and closures were stretched to 2.5 seconds:
+
+| | Clips | Taken for shut eyes |
+| --- | --- | --- |
+| Looking down | 25 | 0 |
+| Eyes shut, no glasses | 38 | 34 |
+| Eyes shut, glasses | 16 | 10 |
+
+The limits were tuned on these same clips, so expect somewhat worse on new faces.
+
+**Varied faces.** The face model and detector ran on 1,363 short clips of 91 actors aged 20 to 74 from [CREMA-D](https://github.com/CheyneyComputerScience/CREMA-D) (Open Database License; none of it is in this repository). They speak in neutral, happy, sad, angry, fearful and disgusted moods. Nobody got a false cue. Some close their eyes for about a second as they act, and Lucid noticed all 13 of those that began within a clip.
 
 The clips hold no longer closures. So for each person who blinked fully, one frame with shut eyes was held for three seconds, with camera grain added:
 
 | Group | People | Noticed |
 | --- | --- | --- |
 | African American | 21 | 19 |
-| Asian | 5 | 5 |
-| Caucasian | 44 | 41 |
+| Asian | 5 | 4 |
+| Caucasian | 44 | 40 |
 | Women | 37 | 37 |
-| Men | 34 | 29 |
-| Aged 20 to 34 | 37 | 35 |
-| Aged 35 to 54 | 25 | 22 |
+| Men | 34 | 27 |
+| Aged 20 to 34 | 37 | 34 |
+| Aged 35 to 54 | 25 | 21 |
 | Aged 55 and over | 9 | 9 |
-| **Everyone** | **71** | **66** |
+| **Everyone** | **71** | **64** |
 
-The other five read as unclear, which counts as unknown time and not as alert. Four of the 91 people could not be calibrated from their clips, three of them because they moved too much.
+The other seven read as unclear, which counts as unknown time and not as alert. Four of the 91 people could not be calibrated from their clips, three of them because they moved too much.
 
 Dark skin in good light can be as dark in the picture as light skin in a dim room. So Lucid treats a picture as dim only if it is grainy too, and brightens the rest without the averaging that would blur blinks. For the 12 darkest faces, brightening changed no result.
 
-For the people who blinked most, shadow and glasses were then drawn onto the footage. Deep shadow on one side of the face made no difference. Ordinary dark frames hid few closures and thin frames with glare hid about half, but small thick frames close to the eyes hid nearly all of them. None of these caused a false cue, and neither did a drawn mug, hand or fringe over part of the face. A hand over both eyes usually reads as open eyes, not as unknown time. Drawn glasses are not real ones, so if you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
+**Shadow, glasses and hands.** For the people who blinked most, shadow and glasses were then drawn onto the footage. Deep shadow on one side of the face made no difference. Ordinary dark frames hid few closures and thin frames with glare hid about half, but small thick frames close to the eyes hid nearly all of them. None of these caused a false cue, and neither did a drawn mug, hand or fringe over part of the face. A hand over both eyes usually reads as open eyes, not as unknown time. If you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
 
 Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in five minutes or more of good light, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them, and none in dim light, where blinks blur for everyone.
 
@@ -100,7 +112,7 @@ Glasses that hide shut eyes would also make you look alert all the time. So if L
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
 - When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
-- Nobody in the footage really dozes off: the long closures are single frames held still, or shorter ones that actors made. The dim rooms were made by darkening footage of a few people and adding grain. With the head turned 15 to 25 degrees, as towards a second screen, shut eyes were noticed in 16 of 19 trials with three people. A head tilted 25 degrees to one side made almost no difference (28 of 32 people, and 29 when upright), but one both turned and tilted hides more. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, behind small thick glasses, or while your head is tilted.
+- Nobody in the footage falls asleep. Most long closures in these checks are short ones stretched, or single frames held still. The dim rooms were made by darkening footage of a few people and adding grain. When it is unsure, Lucid stays quiet, so it may miss a real closure in very dim light, behind glasses, or if your head drops at the same moment as your eyes shut.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
@@ -109,7 +121,7 @@ Glasses that hide shut eyes would also make you look alert all the time. So if L
 
 Every threshold in the specification is used as given, and each of its test cases has an automated test. These are the deliberate differences:
 
-- **Shut eyes need a second signal.** An eye ratio under 0.52 is not enough by itself, because looking down at a desk also goes below it. The model's blink and gaze scores have to agree.
+- **Shut eyes need a second signal.** An eye ratio under 0.52 is not enough by itself, because looking down at a desk also goes below it. The model's blink and gaze scores have to agree, and the head must not have moved along with the lids.
 - **A moved camera asks first.** If your view changes during a session, Lucid shows "Recalibrate" and stops judging. It doesn't start a calibration while you work.
 - **The head is followed further than the eyes.** At a steep angle the eyes count as unknown, but a head that sinks right after a slow closure can still give a cue.
 - **Never seen blinking means unknown.** See the glasses above.

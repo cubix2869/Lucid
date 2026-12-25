@@ -90,24 +90,42 @@ export const config = {
      * Looking down also lowers the upper lids, often below closeBelow, so a low
      * ratio alone proves nothing. The model's blink score separates the two.
      * What counts is how far it rises above the larger ratio. Measured on
-     * footage of real people: 0.35 to 0.7 for shut eyes, also with the head
-     * tilted 18 degrees down, and at most 0.33 during a long look at a desk.
+     * footage of real people: 0.35 to 0.7 for shut eyes, from 0.25 behind
+     * glasses, and usually under 0.35 while looking down.
      * The evidence must last as long as the closure, since many glances down
      * begin with a blink.
      */
     shut: { start: 0.43, hold: 0.36 },
     /**
-     * People tilt the head to look down at a desk, and that is when low lids
-     * look most like shut ones. Up to maxPitch degrees down, less is enough. Of
-     * 71 people, this recognizes the shut eyes of 66 instead of 61.
+     * Up to maxPitch degrees down, less is enough. Real glasses need it: of 16
+     * slow closures behind them, it recognizes 10 instead of 6.
      */
-    shutLevel: { maxPitch: 3, start: 0.35, hold: 0.28 },
+    shutLevel: { maxPitch: 8, start: 0.35, hold: 0.26 },
     /**
      * The model scores shut eyes as looking down, at 0.4 or more. A dark glasses
      * frame that covers the eyes as the head sinks scores under 0.2, although
      * it looks shut in every other way.
      */
     shutMinLookDown: 0.3,
+    /**
+     * Some people score as high as shut eyes while they look down. But then the
+     * head moves too, by this many degrees within onsetMs of the lids. That is a
+     * glance until the head is back, or the eyes are wide open where it is now.
+     * During a glance, the gap and the gaze score together must be this high.
+     *
+     * Checked on footage of 19 drivers, with each look down and closure held for
+     * 2.5 seconds: 25 looks down gave 10 cues without this rule and none with
+     * it, while 40 instead of 42 of 54 closures were noticed. Lower limits in
+     * shutLevel then made that 44.
+     */
+    glance: {
+      onsetMs: 600,
+      pitch: 6,
+      yaw: 12,
+      backPitch: 3,
+      backYaw: 8,
+      shut: { start: 1.45, hold: 1.33 },
+    },
     /**
      * Below this gap, low lids are clearly not shut and count as observed. In
      * between, or tilted further than maxPitch, they are unknown.

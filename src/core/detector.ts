@@ -58,6 +58,13 @@ interface Closure extends Interval {
   quietCue: boolean;
 }
 
+/** Where the head pointed. */
+interface Aim {
+  t: number;
+  pitch: number;
+  yaw: number;
+}
+
 interface Slump {
   start: number;
   last: number;
@@ -93,6 +100,12 @@ export class DrowsinessDetector {
   private episode: Episode | null = null;
   private quietCueFor: number | null = null;
   private viewDiffersSince: number | null = null;
+  private aims: Aim[] = [];
+  /** The head's aim just before the lids came down, and when they did. */
+  private lidsDown: Aim | null = null;
+  /** The aim that a glance left, for as long as it lasts. */
+  private glance: Aim | null = null;
+  private wideSince: number | null = null;
   private nextId: number;
   private startedAt: number | null = null;
 
@@ -121,6 +134,10 @@ export class DrowsinessDetector {
     this.openSince = null;
     this.episode = null;
     this.viewDiffersSince = null;
+    this.aims = [];
+    this.lidsDown = null;
+    this.glance = null;
+    this.wideSince = null;
   }
 
   /** Remove a false alarm from scoring. */
@@ -251,9 +268,14 @@ export class DrowsinessDetector {
     // Lowered lids without the model's agreement are most likely a glance down.
     const widest = Math.max(reading.ratioLeft, reading.ratioRight);
     const lidsLow = widest < (this.closure ? eye.openAbove : eye.closeBelow);
+    this.trackGlance(s, lidsLow, widest);
     const gap = blink - widest;
     const shut = reading.pitchDown <= eye.shutLevel.maxPitch ? eye.shutLevel : eye.shut;
-    const looksShut = gap >= (this.closure ? shut.hold : shut.start) && lookDown >= eye.shutMinLookDown;
+    const { shut: certain } = eye.glance;
+    const looksShut =
+      gap >= (this.closure ? shut.hold : shut.start) &&
+      lookDown >= eye.shutMinLookDown &&
+      (!this.glance || gap + lookDown >= (this.closure ? certain.hold : certain.start));
     if (lidsLow && !looksShut) {
       // A closure survives a flicker as unknown time, but no longer than maxGapMs.
       const clearlyOpen =
@@ -263,6 +285,34 @@ export class DrowsinessDetector {
     }
     reading.usable = true;
     return reading;
+  }
+
+  /**
+   * To look at something lower, people move the head as the lids come down. As
+   * eyes fall shut, the head stays where it was, or sinks later.
+   */
+  private trackGlance(s: FaceSample, lidsLow: boolean, widest: number): void {
+    const { onsetMs, pitch, yaw, backPitch, backYaw } = eye.glance;
+    const moved = (from: Aim): Aim => ({ t: s.t - from.t, pitch: s.pitch - from.pitch, yaw: Math.abs(s.yaw - from.yaw) });
+    if (!lidsLow) this.lidsDown = null;
+    else if (!this.lidsDown) {
+      const before = this.aims.filter((a) => s.t - a.t >= 200);
+      const steady = before.length > 0 ? before : [s];
+      this.lidsDown = { t: s.t, pitch: median(steady.map((a) => a.pitch)), yaw: median(steady.map((a) => a.yaw)) };
+    }
+    this.aims = [...this.aims.filter((a) => s.t - a.t < onsetMs + 200), { t: s.t, pitch: s.pitch, yaw: s.yaw }];
+
+    if (this.lidsDown && !this.glance) {
+      const since = moved(this.lidsDown);
+      if (since.t <= onsetMs && (since.pitch >= pitch || since.yaw >= yaw)) this.glance = this.lidsDown;
+    }
+    if (widest <= eye.openAbove) this.wideSince = null;
+    else this.wideSince ??= s.t;
+    if (!this.glance) return;
+    const from = moved(this.glance);
+    const back = from.pitch < backPitch && from.yaw < backYaw;
+    // Eyes that stay wide open in the new position show that it is simply a new position.
+    if (back || (this.wideSince !== null && s.t - this.wideSince >= quality.rearmMs)) this.glance = null;
   }
 
   /** Blinks last a frame or two, so this looks at frames before the median. */

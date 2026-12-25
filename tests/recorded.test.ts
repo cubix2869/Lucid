@@ -55,5 +55,6 @@ it('notices when a real person shuts their eyes', () => {
   const { detector, cues } = play('eyes-shut');
   expect(cues.map((c) => c.kind)).toEqual(['long-closure']);
   const [interval] = detector.episodes[0]!.intervals;
-  expect(interval!.end - interval!.start).toBeGreaterThan(4_500);
+  // The head moves as the eyes shut, so the first half second is taken for a glance.
+  expect(interval!.end - interval!.start).toBeGreaterThan(4_000);
 });
