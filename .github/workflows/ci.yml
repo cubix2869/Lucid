@@ -39,7 +39,9 @@ jobs:
       - run: npm ci
       - run: which ffmpeg || brew install ffmpeg
       - run: sw_vers
-      - run: npm run test:e2e
+      - run: pmset -g | grep -i sleep
+      # Nobody touches this Mac, and macOS stops drawing windows when its display sleeps.
+      - run: caffeinate -disu npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:

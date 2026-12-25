@@ -89,7 +89,8 @@ it('plays Orbit with a still target when motion is reduced', async () => {
     const growth = async () => {
       const now = await filled();
       if (now > 0) outline = Math.min(outline, now);
-      return now / outline;
+      const visible = await window.evaluate(() => document.visibilityState);
+      return visible === 'visible' ? now / outline : visible;
     };
     await growth();
     await window.screenshot({ path: 'e2e/.cache/still-outline.png' });
