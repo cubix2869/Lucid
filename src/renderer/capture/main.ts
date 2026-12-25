@@ -28,6 +28,8 @@ let lastResult: FaceLandmarkerResult | null = null;
 
 const canvas = (width: number, height: number, willReadFrequently: boolean): OffscreenCanvasRenderingContext2D =>
   new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently, alpha: false })!;
+/** The camera's picture as it came. */
+const unpackedContext = canvas(c.width, c.height, true);
 const frameContext = canvas(c.width, c.height, false);
 const previewContext = canvas(c.previewWidth, c.previewHeight, true);
 /** The whole picture, small. Then raw pixels at the centre, and of the face. */
@@ -165,6 +167,32 @@ function pacer(fps: number): (now: number) => boolean {
   };
 }
 
+let pixels: ImageData | null = null;
+let canCopy = true;
+/**
+ * Copies a frame into one canvas that is used again and again. Chromium keeps a
+ * decoded copy of every frame that is drawn directly, up to half a gigabyte, so
+ * drawing is only the way out for a camera whose frames cannot be copied.
+ */
+async function unpack(frame: VideoFrame): Promise<OffscreenCanvas> {
+  const { width, height } = frame.visibleRect!;
+  if (pixels?.width !== width || pixels.height !== height) {
+    pixels = new ImageData(width, height);
+    unpackedContext.canvas.width = width;
+    unpackedContext.canvas.height = height;
+  }
+  if (canCopy) {
+    try {
+      await frame.copyTo(pixels.data, { format: 'RGBA', colorSpace: 'srgb' });
+      unpackedContext.putImageData(pixels, 0, 0);
+    } catch {
+      canCopy = false;
+    }
+  }
+  if (!canCopy) unpackedContext.drawImage(frame, 0, 0, width, height);
+  return unpackedContext.canvas;
+}
+
 /** Returns when the track ends. Frames that arrive during inference are dropped. */
 async function processFrames(track: MediaStreamTrack): Promise<void> {
   const processor = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 });
@@ -177,9 +205,14 @@ async function processFrames(track: MediaStreamTrack): Promise<void> {
     try {
       const now = performance.now();
       const due = inferenceOn && inferenceDue(now);
-      if (due || (inferenceOn && isGrainy())) takeIn(frame, now);
-      if (due) analyze(frame, now);
-      if (previewOn && previewPort && previewDue(now)) sendPreview(frame);
+      const wanted = due || (inferenceOn && isGrainy());
+      const preview = previewOn && previewPort !== null && previewDue(now);
+      if (!wanted && !preview) continue;
+      const picture = await unpack(frame);
+      if (stopped) return;
+      if (wanted) takeIn(picture, now);
+      if (due) analyze(picture, now);
+      if (preview) sendPreview(picture);
     } finally {
       frame.close();
     }
@@ -202,10 +235,10 @@ const isDim = (): boolean => light !== null && light < c.dim.below;
 const isGrainy = (): boolean => isDim() && grain !== null && grain >= c.dim.minGrain;
 
 /** Draws a frame for the model. In dim, grainy light, several frames share one picture. */
-function takeIn(frame: VideoFrame, now: number): void {
+function takeIn(picture: OffscreenCanvas, now: number): void {
   // Keep the camera's own proportions, so that pixel distances stay true.
   const width = c.width;
-  const height = Math.round((width * frame.displayHeight) / frame.displayWidth);
+  const height = Math.round((width * picture.height) / picture.width);
   const target = frameContext.canvas;
   if (target.height !== height) target.height = height;
   const { below, maxGain, blendMs } = c.dim;
@@ -213,10 +246,10 @@ function takeIn(frame: VideoFrame, now: number): void {
   frameContext.globalAlpha = isGrainy() ? 1 - Math.exp((takenAt - now) / blendMs) : 1;
   frameContext.filter = gain > 1 ? `brightness(${gain.toFixed(2)})` : 'none';
   takenAt = now;
-  frameContext.drawImage(frame, 0, 0, width, height);
+  frameContext.drawImage(picture, 0, 0, width, height);
 }
 
-function analyze(frame: VideoFrame, t: number): void {
+function analyze(picture: OffscreenCanvas, t: number): void {
   const target = frameContext.canvas;
   const { width, height } = target;
 
@@ -235,7 +268,7 @@ function analyze(frame: VideoFrame, t: number): void {
     centerX: NaN,
     centerY: NaN,
   };
-  const picture = probe(frame, t);
+  const usable = probe(picture, t);
   const started = performance.now();
   const result = landmarker!.detectForVideo(target, t);
   const inferenceMs = performance.now() - started;
@@ -257,8 +290,8 @@ function analyze(frame: VideoFrame, t: number): void {
       }
     : null;
   let sample = empty;
-  if (picture !== 'ok') {
-    sample = { ...empty, quality: picture };
+  if (usable !== 'ok') {
+    sample = { ...empty, quality: usable };
   } else if (points && matrix && shapes) {
     const earLeft = eyeAspectRatio(points, LEFT_EYE, width, height);
     const earRight = eyeAspectRatio(points, RIGHT_EYE, width, height);
@@ -286,10 +319,10 @@ let previousProbe: Uint8ClampedArray | null = null;
 let sameSince: number | null = null;
 
 /** Measures the light, and finds unusable light and feeds that repeat one image. */
-function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
-  const { displayWidth: w, displayHeight: h } = frame;
-  probeContext.drawImage(frame, 0, 0, 32, 24);
-  probeContext.drawImage(frame, w / 2 - 16, h / 2 - 12, 32, 24, 32, 0, 32, 24);
+function probe(picture: OffscreenCanvas, t: number): 'ok' | 'poor-light' | 'frozen' {
+  const { width: w, height: h } = picture;
+  probeContext.drawImage(picture, 0, 0, 32, 24);
+  probeContext.drawImage(picture, w / 2 - 16, h / 2 - 12, 32, 24, 32, 0, 32, 24);
   const area = face ?? { left: 0, right: 1, top: 0, bottom: 1 };
   const { data } = probeContext.getImageData(0, 0, 64, 24);
 
@@ -318,19 +351,19 @@ function probe(frame: VideoFrame, t: number): 'ok' | 'poor-light' | 'frozen' {
   const scale = w / c.width;
   const x = Math.round(((area.left + area.right) / 2) * w - 16 * scale);
   const y = Math.round(((area.top + area.bottom) / 2) * h - 12 * scale);
-  probeContext.drawImage(frame, x, y, 32 * scale, 24 * scale, 64, 0, 32, 24);
+  probeContext.drawImage(picture, x, y, 32 * scale, 24 * scale, 64, 0, 32, 24);
   const measured = grainOf(probeContext.getImageData(64, 0, 32, 24).data, 32, 24);
   grain = (grain ?? measured) + 0.1 * (measured - (grain ?? measured));
   return brightness < c.minBrightness || brightness > c.maxBrightness ? 'poor-light' : 'ok';
 }
 
-function sendPreview(frame: VideoFrame): void {
+function sendPreview(picture: OffscreenCanvas): void {
   // Fill the 4:3 preview, cropping the sides of wider pictures.
-  const { displayWidth: w, displayHeight: h } = frame;
+  const { width: w, height: h } = picture;
   const scale = Math.max(c.previewWidth / w, c.previewHeight / h);
   const left = (c.previewWidth - w * scale) / 2;
   const top = (c.previewHeight - h * scale) / 2;
-  previewContext.drawImage(frame, left, top, w * scale, h * scale);
+  previewContext.drawImage(picture, left, top, w * scale, h * scale);
   const points = lastResult?.faceLandmarks[chosen];
   if (drawEyes && points) {
     previewContext.fillStyle = '#BEE7E8';

@@ -104,3 +104,27 @@ it('still notices it in a dim room, through the grain', async () => {
     await app.close();
   }
 });
+
+it('keeps no pile of old frames in memory', async () => {
+  const { app, window, until, errors } = await launch({ camera: 'video' });
+  const usage = () =>
+    app.evaluate(({ app: electron, BrowserWindow }) => {
+      const page = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('capture.html'))!;
+      const { memory, cpu } = electron.getAppMetrics().find((p) => p.pid === page.webContents.getOSProcessId())!;
+      return { megabytes: Math.round(memory.workingSetSize / 1024), cpu: cpu.percentCPUUsage };
+    });
+  try {
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    await until((s) => s.phase === 'studying', 40_000);
+    await usage();
+    // Drawing frames directly would by now have filled Chromium's cache of 512 MB.
+    await window.waitForTimeout(35_000);
+    const { megabytes, cpu } = await usage();
+    console.log(`The camera page takes ${megabytes} MB and ${cpu.toFixed(1)}% of the processor`);
+    expect(megabytes).toBeLessThan(450);
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
