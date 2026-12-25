@@ -288,6 +288,19 @@ describe('unknown data never becomes a closure', () => {
     expect(rig.detector.episodes).toEqual([]);
   });
 
+  it('does not judge a person in the background when the chair is empty', () => {
+    const rig = new Rig();
+    const before = rig.detector.observed.at(-1)!.end;
+    for (let i = 0; i < 100; i++, rig.t += 100) {
+      const behind = poseToSample(rig.t, { ...restingPose, ...(i > 30 && i < 60 ? closedPose : {}) });
+      rig.cues.push(...rig.detector.step({ ...behind, faceHeight: 80, centerX: 560 }).cues);
+    }
+    expect(rig.cues).toEqual([]);
+    expect(rig.detector.observed.at(-1)!.end).toBe(before);
+    rig.hold(5_000);
+    expect(rig.detector.status(rig.t)).toBe('watching');
+  });
+
   it('reports a sustained change of viewpoint instead of adapting to it', () => {
     const rig = new Rig();
     for (let i = 0; i < 300; i++, rig.t += 100) {

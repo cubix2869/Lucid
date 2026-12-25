@@ -230,7 +230,7 @@ export class DrowsinessDetector {
     }
 
     this.updateView(s);
-    if (this.viewChanged(s.t)) return reject('view-changed');
+    if (this.viewDiffersSince !== null) return reject('view-changed');
     if (Math.abs(s.yaw) > quality.maxYaw) return reject('turned-away');
     const maxDown = this.writing ? quality.writingMaxPitchDown : quality.maxPitchDown;
     if (reading.pitchDown > maxDown || reading.pitchDown < -quality.maxPitchUp) return reject('angled');

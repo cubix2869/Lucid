@@ -1,6 +1,6 @@
 import { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { describe, expect, it } from 'vitest';
-import { eyeAspectRatio, grainOf, headAngles, LEFT_EYE, RIGHT_EYE, type Point } from '../src/core/geometry';
+import { chooseFace, eyeAspectRatio, grainOf, headAngles, LEFT_EYE, RIGHT_EYE, type Point } from '../src/core/geometry';
 import { config } from '../src/shared/config';
 
 const face = (points: Record<number, Point>): Point[] => {
@@ -79,5 +79,23 @@ describe('sensor grain', () => {
     const edge = patch((x) => (x < 12 ? 30 : 90));
     expect(grainOf(edge, width, height)).toBe(0);
     expect(grainOf(patch(() => 0), width, height)).toBe(0);
+  });
+});
+
+describe('choosing a face', () => {
+  const box = (faceHeight: number, centerX: number) => ({ faceHeight, centerX, centerY: 240 });
+  it('takes the nearest person at first', () => {
+    expect(chooseFace([box(90, 560), box(240, 230)], null)).toBe(1);
+    expect(chooseFace([], null)).toBe(-1);
+    expect(chooseFace([null], box(240, 230))).toBe(-1);
+  });
+
+  it('stays with the same person beside somebody of a similar size', () => {
+    expect(chooseFace([box(200, 480), box(180, 200)], box(182, 205))).toBe(1);
+  });
+
+  it('leaves the person behind once somebody sits down in front', () => {
+    expect(chooseFace([box(90, 560), box(240, 230)], box(90, 562))).toBe(1);
+    expect(chooseFace([box(90, 560)], box(240, 230))).toBe(0);
   });
 });

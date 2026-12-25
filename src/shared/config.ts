@@ -161,8 +161,13 @@ export const config = {
     jumpFaceHeights: 0.6,
     jumpScale: 0.35,
     jumpYaw: 28,
+    /** Switch to another face when it is this many times larger. */
+    clearlyNearer: 1.4,
     minFaceHeightPx: 70,
-    /** Sustained differences from baseline that need a recalibration. */
+    /**
+     * Differences from baseline that make a view unknown, since it may be someone
+     * else. After viewChangeSustainMs they need a recalibration.
+     */
     viewScaleMin: 0.55,
     viewScaleMax: 1.8,
     viewShiftFaceHeights: 1.3,

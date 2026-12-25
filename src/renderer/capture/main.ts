@@ -1,5 +1,5 @@
 import { FaceLandmarker, type FaceLandmarkerResult } from '@mediapipe/tasks-vision';
-import { eyeAspectRatio, faceBox, grainOf, headAngles, LEFT_EYE, RIGHT_EYE } from '../../core/geometry';
+import { chooseFace, eyeAspectRatio, faceBox, grainOf, headAngles, LEFT_EYE, RIGHT_EYE, type FaceBox } from '../../core/geometry';
 import type { FaceSample } from '../../core/types';
 import { config } from '../../shared/config';
 import { PREVIEW_MESSAGE, type CaptureOptions, type PreviewFrame } from '../../shared/ipc';
@@ -108,7 +108,9 @@ async function loadModel(): Promise<FaceLandmarker> {
       // vary with the graphics driver.
       baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'CPU' },
       runningMode: 'VIDEO',
-      numFaces: 1,
+      // The model stays with a face it has found, even if that is somebody behind
+      // an empty chair. A second place lets it find the person who comes back.
+      numFaces: 2,
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
     },
@@ -192,6 +194,10 @@ let takenAt = -Infinity;
 /** Where the last face was, as fractions of the picture. */
 let face: { left: number; right: number; top: number; bottom: number } | null = null;
 
+/** The face that was measured, and its place among the ones that were found. */
+let lastBox: FaceBox | null = null;
+let chosen = -1;
+
 const isDim = (): boolean => light !== null && light < c.dim.below;
 const isGrainy = (): boolean => isDim() && grain !== null && grain >= c.dim.minGrain;
 
@@ -235,10 +241,13 @@ function analyze(frame: VideoFrame, t: number): void {
   const inferenceMs = performance.now() - started;
   lastResult = drawEyes ? result : null;
 
-  const points = result.faceLandmarks[0];
-  const matrix = result.facialTransformationMatrixes[0];
-  const shapes = result.faceBlendshapes[0]?.categories;
-  const placed = points && faceBox(points, width, height);
+  const boxes = result.faceLandmarks.map((landmarks) => faceBox(landmarks, width, height));
+  chosen = chooseFace(boxes, lastBox);
+  const placed = boxes[chosen] ?? null;
+  lastBox = placed;
+  const points = result.faceLandmarks[chosen];
+  const matrix = result.facialTransformationMatrixes[chosen];
+  const shapes = result.faceBlendshapes[chosen]?.categories;
   face = placed
     ? {
         left: (placed.centerX - 0.35 * placed.faceHeight) / width,
@@ -322,7 +331,7 @@ function sendPreview(frame: VideoFrame): void {
   const left = (c.previewWidth - w * scale) / 2;
   const top = (c.previewHeight - h * scale) / 2;
   previewContext.drawImage(frame, left, top, w * scale, h * scale);
-  const points = lastResult?.faceLandmarks[0];
+  const points = lastResult?.faceLandmarks[chosen];
   if (drawEyes && points) {
     previewContext.fillStyle = '#BEE7E8';
     for (const i of [...LEFT_EYE, ...RIGHT_EYE]) {

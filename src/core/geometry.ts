@@ -1,5 +1,6 @@
 /** Pure geometry on face landmarks. */
 
+import { config } from '../shared/config';
 import { median } from './stats';
 
 export interface Point {
@@ -64,12 +65,38 @@ export function grainOf(rgba: Uint8ClampedArray, width: number, height: number):
   return (1.48 * median(residuals)) / Math.max(1, sum / residuals.length);
 }
 
+export interface FaceBox {
+  faceHeight: number;
+  centerX: number;
+  centerY: number;
+}
+
+/**
+ * Which face belongs to the person at the desk, or -1 without any. It stays with
+ * the last one, but not when somebody clearly nearer to the camera is there, as
+ * when they return and only a person behind them was left in view.
+ */
+export function chooseFace(faces: readonly (FaceBox | null)[], last: FaceBox | null): number {
+  const heights = faces.map((f) => f?.faceHeight ?? 0);
+  const largest = Math.max(0, ...heights);
+  if (largest === 0) return -1;
+  if (last) {
+    const distances = faces.map((f) =>
+      f ? Math.hypot(f.centerX - last.centerX, f.centerY - last.centerY) / last.faceHeight : Infinity,
+    );
+    const nearest = distances.indexOf(Math.min(...distances));
+    const { jumpFaceHeights, clearlyNearer } = config.quality;
+    if (distances[nearest]! <= jumpFaceHeights && largest < clearlyNearer * heights[nearest]!) return nearest;
+  }
+  return heights.indexOf(largest);
+}
+
 /** Forehead-to-chin height and the centre of that line, in pixels. */
 export function faceBox(
   points: readonly Point[],
   width: number,
   height: number,
-): { faceHeight: number; centerX: number; centerY: number } | null {
+): FaceBox | null {
   const top = points[FOREHEAD];
   const chin = points[CHIN];
   if (!top || !chin) return null;
