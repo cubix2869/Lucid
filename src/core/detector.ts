@@ -47,6 +47,8 @@ export interface EvidenceRecord {
   observed: Interval[];
   /** How often the lids were seen to shut, however briefly. */
   blinks: number;
+  /** Observed time in enough light to see a blink. */
+  litMs: number;
 }
 
 interface Closure extends Interval {
@@ -97,7 +99,7 @@ export class DrowsinessDetector {
   /** Pass the same record to a new detector to continue after recalibration. */
   constructor(
     private readonly baseline: Baseline,
-    private readonly record: EvidenceRecord = { episodes: [], observed: [], blinks: 0 },
+    private readonly record: EvidenceRecord = { episodes: [], observed: [], blinks: 0, litMs: 0 },
   ) {
     this.episodes = record.episodes;
     this.observed = record.observed;
@@ -167,7 +169,10 @@ export class DrowsinessDetector {
       return { reading, cues };
     }
 
-    if (gap <= quality.maxGapMs) this.extendObserved(this.lastUsable!, t);
+    if (gap <= quality.maxGapMs) {
+      this.extendObserved(this.lastUsable!, t);
+      if (!sample.dim) this.record.litMs += gap;
+    }
     this.lastUsable = t;
     this.usableSince ??= t;
     if (t - this.usableSince >= quality.settleMs) this.settled = true;

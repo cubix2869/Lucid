@@ -38,13 +38,13 @@ function overlapInOrder(merged: readonly Interval[]): (start: number, end: numbe
 
 /**
  * Whether the camera never really saw this person blink. Without that, open eyes
- * prove nothing. A confirmed episode proves that shut eyes can be seen.
+ * prove nothing. Dim light says nothing either way, because it blurs blinks and
+ * still shows longer closures. A confirmed episode proves that shut eyes can be seen.
  */
-export function blinksHidden({ observed, episodes, blinks }: EvidenceRecord): boolean {
+export function blinksHidden({ episodes, blinks, litMs }: EvidenceRecord): boolean {
   const { perMinute, minMs } = config.score.blinks;
   if (episodes.some((e) => !e.invalidated)) return false;
-  const seenMs = observed.reduce((sum, i) => sum + i.end - i.start, 0);
-  return seenMs >= minMs && blinks < (perMinute * seenMs) / 60_000;
+  return litMs >= minMs && blinks < (perMinute * litMs) / 60_000;
 }
 
 /**

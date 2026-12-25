@@ -26,6 +26,7 @@ export interface Pose {
   drop: number;
   yaw: number;
   quality: FaceSample['quality'];
+  dim: boolean;
 }
 
 export const restingPose: Pose = {
@@ -37,6 +38,7 @@ export const restingPose: Pose = {
   drop: 0,
   yaw: 0,
   quality: 'ok',
+  dim: false,
 };
 
 export const closedPose: Partial<Pose> = { left: 0.2, right: 0.2, blink: 0.75, lookDown: 0.8 };
@@ -46,6 +48,7 @@ export function poseToSample(t: number, pose: Pose): FaceSample {
   return {
     t,
     quality: pose.quality,
+    dim: pose.dim,
     earLeft: b.earLeft * pose.left,
     earRight: b.earRight * pose.right,
     blinkLeft: pose.blink,

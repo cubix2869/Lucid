@@ -374,7 +374,7 @@ export class SessionController {
       id: this.ports.newId(),
       startedAt: this.ports.wallNow(),
       clock: new ActiveClock(),
-      evidence: { episodes: [], observed: [], blinks: 0 },
+      evidence: { episodes: [], observed: [], blinks: 0, litMs: 0 },
       policy: new PromptPolicy(),
       baseline: null,
       detector: null,

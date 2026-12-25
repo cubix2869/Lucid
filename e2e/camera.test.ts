@@ -56,6 +56,7 @@ it('notices one long closure and nothing else, from the background', async () =>
         episodes: controller.episodeCount,
         rate: ((samples.length - 1) * 1000) / (samples.at(-1)!.t - samples[0]!.t),
         worstGap: Math.max(...gaps),
+        dim: samples.some((s) => s.dim),
         missing: samples.filter((s) => s.quality === 'no-face').length,
         // Since the previous reading, which was just before the wait above.
         cpuPercentOfAllCores: total((m) => m.cpu.percentCPUUsage),
@@ -65,6 +66,7 @@ it('notices one long closure and nothing else, from the background', async () =>
     console.log('Measured in the background:', result);
     expect(result.episodes).toBe(1);
     expect(result.rate).toBeGreaterThan(8);
+    expect(result.dim).toBe(false);
     expect(result.missing).toBeGreaterThan(5);
 
     await send({ type: 'end' });
@@ -87,9 +89,16 @@ it('still notices it in a dim room, through the grain', async () => {
     await window.click('text=Allow camera');
     await until((s) => s.phase === 'studying', 40_000);
     await skipWaiting(app);
+    await app.evaluate(() => {
+      const samples: typeof globalThis.lucidTest.samples = [];
+      globalThis.lucidTest.samples = samples;
+      globalThis.lucidTest.controller.onReading = (_, sample) => samples.push(sample);
+    });
     // The video lasts 26 seconds, but a slow test machine can take 36 to play it.
     const prompted = await until((s) => s.prompt !== null, 75_000);
     expect(prompted.prompt).toMatchObject({ kind: 'long-closure' });
+    // Blinks blur in this light, so none of it may count as eyes that never blink.
+    expect(await app.evaluate(() => globalThis.lucidTest.samples.every((s) => s.dim))).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await app.close();

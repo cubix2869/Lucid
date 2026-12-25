@@ -26,6 +26,7 @@ describe('camera messages', () => {
   const sample = {
     t: 1,
     quality: 'ok',
+    dim: false,
     ...Object.fromEntries(
       ['earLeft', 'earRight', 'blinkLeft', 'blinkRight', 'lookDown', 'pitch', 'yaw', 'faceHeight', 'centerX', 'centerY'].map((k) => [k, 0.5]),
     ),
@@ -38,6 +39,7 @@ describe('camera messages', () => {
     });
     expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, pitch: '4' }, inferenceMs: 3 })).toBeNull();
     expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, t: NaN }, inferenceMs: 3 })).toBeNull();
+    expect(parseCaptureEvent({ type: 'sample', sample: { ...sample, dim: 1 }, inferenceMs: 3 })).toBeNull();
     expect(parseCaptureEvent({ type: 'failed', error: 'other' })).toBeNull();
   });
 });

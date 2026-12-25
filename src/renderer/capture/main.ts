@@ -214,6 +214,7 @@ function analyze(frame: VideoFrame, t: number): void {
   const empty: FaceSample = {
     t,
     quality: 'no-face',
+    dim: isDim(),
     earLeft: NaN,
     earRight: NaN,
     blinkLeft: NaN,
@@ -255,6 +256,7 @@ function analyze(frame: VideoFrame, t: number): void {
       sample = {
         t,
         quality: 'ok',
+        dim: empty.dim,
         earLeft,
         earRight,
         blinkLeft: shape('eyeBlinkLeft'),

@@ -113,11 +113,12 @@ export function parseCaptureEvent(value: unknown): CaptureEvent | null {
       const { sample, inferenceMs } = value;
       if (!isObject(sample) || !Number.isFinite(sample.t) || !Number.isFinite(inferenceMs)) return null;
       const quality = qualities.find((q) => q === sample.quality);
-      if (!quality || !measurements.every((key) => typeof sample[key] === 'number')) return null;
+      if (!quality || typeof sample.dim !== 'boolean') return null;
+      if (!measurements.every((key) => typeof sample[key] === 'number')) return null;
       const numbers = Object.fromEntries(measurements.map((key) => [key, sample[key]]));
       return {
         type: 'sample',
-        sample: { t: sample.t, quality, ...numbers } as FaceSample,
+        sample: { t: sample.t, quality, dim: sample.dim, ...numbers } as FaceSample,
         inferenceMs: inferenceMs as number,
       };
     }

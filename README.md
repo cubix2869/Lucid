@@ -91,7 +91,7 @@ The other five read as unclear, which counts as unknown time and not as alert. F
 
 For the people who blinked most, shadow and glasses were then drawn onto the footage. Deep shadow on one side of the face made no difference. Ordinary dark frames hid few closures and thin frames with glare hid about half, but small thick frames close to the eyes hid nearly all of them. None of these caused a false cue. Drawn glasses are not real ones, so if you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
 
-Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in a session of three minutes or more, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them.
+Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in five minutes or more of good light, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them, and none in dim light, where blinks blur for everyone.
 
 ## Limits
 
