@@ -40,7 +40,7 @@ Every threshold, cooldown, weight and duration is in [`src/shared/config.ts`](sr
 - **Baseline.** Four seconds of usable frames give your own open-eye ratio for each eye, your head angle, and your face's size and position. It stays in memory for that session.
 - **Eyes.** The eye aspect ratio of each eye, relative to baseline, with separate thresholds for closing and opening. One bilateral closure of 1.8 seconds counts as a cue, and so do three closures of 0.65 seconds within 35 seconds.
 - **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart: a closure needs a score well above the eye ratio, for as long as it lasts. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
-- **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds.
+- **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds. If the head sinks so far that the eyes can't be seen, they count as unknown, but the head is still followed.
 - **Unknown is unknown.** No face, bad light, a steep angle, a frozen feed or a gap over 350 ms never becomes a closure, and never counts as alert or drowsy.
 - **Interrupting.** Detection and interruption are separate. A cue in the first minute, during a cooldown or while muted is recorded for the score, and is not shown later.
 

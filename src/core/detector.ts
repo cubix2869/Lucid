@@ -73,6 +73,8 @@ export class DrowsinessDetector {
   private previous: FaceSample | null = null;
   private lastTime = -Infinity;
   private lastUsable: number | null = null;
+  /** The last frame that showed the head's position, with or without the eyes. */
+  private lastPlaced: number | null = null;
   private usableSince: number | null = null;
   private settled = false;
   private mustReopen = true;
@@ -105,6 +107,7 @@ export class DrowsinessDetector {
     this.previous = null;
     this.lastTime = -Infinity;
     this.lastUsable = null;
+    this.lastPlaced = null;
     this.usableSince = null;
     this.startedAt = null;
     this.settled = false;
@@ -142,11 +145,23 @@ export class DrowsinessDetector {
     const { t } = sample;
 
     const gap = this.lastUsable === null ? Infinity : t - this.lastUsable;
-    if (gap > quality.maxGapMs) this.breakRun();
+    // A steep or unclear angle hides the eyes, but still shows where the head is.
+    const placed =
+      reading.usable ||
+      reading.reason === 'lids-lowered' ||
+      (reading.reason === 'angled' && reading.pitchDown > 0);
+    if (gap > quality.maxGapMs) {
+      if (placed) this.keepSupport();
+      this.breakRun();
+    }
     if (gap > quality.unsettleAfterMs || reading.reason === 'jump') this.unsettle();
-    if (gap > quality.clearEvidenceAfterMs) this.clearEvidence();
+    if (this.lastPlaced === null || t - this.lastPlaced > quality.clearEvidenceAfterMs) this.clearEvidence();
+    if (placed) this.lastPlaced = t;
     if (this.slump && t - this.slump.last > posture.gapToleranceMs) this.slump = null;
-    if (!reading.usable) return { reading, cues };
+    if (!reading.usable) {
+      if (placed) this.trackPosture(reading, cues);
+      return { reading, cues };
+    }
 
     if (gap <= quality.maxGapMs) this.extendObserved(this.lastUsable!, t);
     this.lastUsable = t;
@@ -319,6 +334,12 @@ export class DrowsinessDetector {
   }
 
   // Head position
+
+  /** The head sank and hid a slow closure. What was seen of it can support a dip. */
+  private keepSupport(): void {
+    const run = this.closure;
+    if (run?.counts && run.end - run.start >= eye.slowClosureMs) this.lastSlow = { start: run.start, end: run.end };
+  }
 
   private trackPosture(r: Reading, cues: Cue[]): void {
     if (this.writing) return;

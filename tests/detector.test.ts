@@ -192,6 +192,23 @@ describe('head position', () => {
     expect(rig.standard().map((c) => c.kind)).toEqual(['head-dip']);
   });
 
+  it('qualifies when the head sinks too far to see the eyes that just shut', () => {
+    const sunk = { ...closedPose, drop: 0.4, pitchDown: 35 };
+    const rig = new Rig().hold(8_000).hold(1_000, closedPose).hold(13_000, sunk);
+    expect(rig.standard().map((c) => c.kind)).toEqual(['head-dip']);
+    // The hidden eyes stay unknown, so only what was seen of the closure counts.
+    const [{ intervals } = { intervals: [] }] = rig.detector.episodes;
+    expect(intervals).toHaveLength(1);
+    expect(intervals[0]!.end - intervals[0]!.start).toBeLessThan(1_100);
+  });
+
+  it('is silent when the head sinks after a blink, or the face is lost', () => {
+    const sunk = { ...closedPose, drop: 0.4, pitchDown: 35 };
+    expect(new Rig().hold(8_000).hold(300, closedPose).hold(30_000, sunk).cues).toEqual([]);
+    const lost = { ...closedPose, quality: 'no-face' as const };
+    expect(new Rig().hold(8_000).hold(1_000, closedPose).hold(4_000, lost).hold(20_000, sunk).cues).toEqual([]);
+  });
+
   it('ignores a slow closure from more than 20 seconds ago', () => {
     const rig = new Rig().hold(900, closedPose).hold(15_000).hold(20_000, dipped);
     expect(rig.cues).toEqual([]);
