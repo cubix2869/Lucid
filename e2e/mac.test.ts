@@ -17,6 +17,19 @@ const frontmost = (): number =>
       "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier",
     ),
   );
+/** The windows on the screen, front to back, to explain a click that went astray. */
+const windowsInFront = (): string =>
+  run(
+    'osascript',
+    '-l',
+    'JavaScript',
+    '-e',
+    `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
+    const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(17, 0)));
+    const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.localizedName.js;
+    'In front: ' + front + '. ' + list.slice(0, 12).map((w) =>
+      w.kCGWindowOwnerName + ' ' + w.kCGWindowLayer + ' ' + Object.values(w.kCGWindowBounds).join(',')).join(' | ');`,
+  );
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Clicks with the system's own mouse events, unlike Playwright's, which skip the window server. */
@@ -52,6 +65,10 @@ it.runIf(process.platform === 'darwin')('real clicks reach every control near th
     }
     await realClick(app, window, 'text=Start session');
     await until((s) => s.phase === 'calibrating');
+    console.log(windowsInFront());
+  } catch (error) {
+    console.log(windowsInFront());
+    throw error;
   } finally {
     await app.close();
   }
