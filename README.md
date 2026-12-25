@@ -138,6 +138,7 @@ Every push runs the unit tests, including the worked example that scores 81, and
 
 - The packaged app starts, loads its bundled model with the network cut off, and calibrates.
 - With the window minimized, the real face model watches footage of a real person at 9 to 10 frames per second. It notices the one long closure, and ignores blinks, six seconds of looking down, an empty chair and a smile.
+- The camera page takes about 300 MB of memory and 6 to 9% of the processor on the test Macs.
 - The app in front stays in front while the card shows, when "Play" is clicked, and during Orbit. It gets its keyboard back afterwards. This holds for a window and for a full-screen app.
 - The camera process ends on Pause, "Turn off" and End, and the network log shows no contact with any host.
 
