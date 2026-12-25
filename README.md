@@ -72,7 +72,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 ## Who it was checked on
 
-**Really drowsy people.** The [SUST dataset](https://github.com/EsraKavalci/Sivas-University-of-Science-and-Technology-Driver-Drowsiness-Dataset) has phone clips of 19 drivers, recorded without acting, half of them while drowsy. In 162 minutes of the drowsy clips, Lucid saw 12 slow closures of 0.65 seconds or longer, and all were real. In 46 minutes of the others it saw none. With the clips of each recording joined, two closures gave a cue, and both were real. One lasted 2.1 seconds. In the other, a driver with glasses nods off for 9.5 seconds, and Lucid noticed after 2.7. Moments later their head tips back, reflections cover the lenses, and shut eyes read as open.
+**Really drowsy people.** The [SUST dataset](https://github.com/EsraKavalci/Sivas-University-of-Science-and-Technology-Driver-Drowsiness-Dataset) has phone clips of 19 drivers, recorded without acting, half of them while drowsy. In 162 minutes of the drowsy clips, Lucid saw 12 slow closures of 0.65 seconds or longer, and all were real. In 61 minutes of the others it saw none. With the clips of each recording joined, two closures gave a cue, and both were real. One lasted 2.1 seconds. In the other, a driver with glasses nods off for 9.5 seconds, and Lucid noticed after 2.7. Moments later their head tips back, reflections cover the lenses, and shut eyes read as open.
 
 Drivers open their eyes again quickly, so 79 of their looks down and closures were stretched to 2.5 seconds:
 
@@ -106,7 +106,7 @@ Dark skin in good light can be as dark in the picture as light skin in a dim roo
 
 **Shadow, glasses and hands.** For the people who blinked most, shadow and glasses were then drawn onto the footage. Deep shadow on one side of the face made no difference. Ordinary dark frames hid few closures and thin frames with glare hid about half, but small thick frames close to the eyes hid nearly all of them. None of these caused a false cue, and neither did a drawn mug, hand or fringe over part of the face. A hand over both eyes usually reads as open eyes, not as unknown time. If you wear glasses, press Test next to the camera in Settings: it asks you to close your eyes, and tells you whether Lucid noticed.
 
-Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in five minutes or more of good light, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them, and none in dim light, where blinks blur for everyone.
+Glasses that hide shut eyes would also make you look alert all the time. So if Lucid hardly ever sees you blink in ten minutes or more of good light, its camera time counts as unknown, and the score is your progress alone. That catches the worst cases, not all of them, and none in dim light, where blinks blur for everyone.
 
 ## Limits
 
