@@ -18,7 +18,7 @@ export const useRingSize = (share = 0.54): number =>
   useSyncExternalStore(onResize, () => {
     const across = window.innerWidth * 0.7;
     const down = (window.innerHeight - 56) * share;
-    return Math.round(Math.max(160, Math.min(410, across, down)));
+    return Math.round(Math.max(150, Math.min(410, across, down)));
   });
 
 /** Active time, counted on from the last snapshot in whole-second steps. */

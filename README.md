@@ -102,4 +102,4 @@ A build that other people can open needs an Apple Developer ID. In `electron-bui
 
 ## Licences
 
-Lucid is under the [MIT licence](LICENSE). It includes the MediaPipe Face Landmarker model and runtime (Apache 2.0), DM Sans (SIL Open Font License 1.1), React (MIT), koffi (MIT) and Electron (MIT). Their texts are in [`licenses/`](licenses), and [`licenses/README.md`](licenses/README.md) lists sources and versions.
+Lucid is under the [MIT licence](LICENSE). It includes the MediaPipe Face Landmarker model and runtime (Apache 2.0), DM Sans and Hanken Grotesk (SIL Open Font License 1.1), React (MIT), koffi (MIT) and Electron (MIT). Their texts are in [`licenses/`](licenses), and [`licenses/README.md`](licenses/README.md) lists sources and versions.

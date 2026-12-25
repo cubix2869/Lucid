@@ -84,11 +84,16 @@ body {
   gap: 8px;
 }
 
+.time,
+.score-number {
+  font-family: 'Hanken Grotesk Variable', sans-serif;
+  font-weight: 270;
+  letter-spacing: -0.025em;
+}
+
 .time {
-  display: flex;
-  font-weight: 300;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: -0.01em;
   transition: opacity 400ms;
 }
 
@@ -96,15 +101,9 @@ body {
   opacity: 0.55;
 }
 
-.time-digit {
-  width: 0.65em;
-  text-align: center;
-}
-
 .time-colon {
-  width: 0.29em;
-  text-align: center;
-  translate: 0 -0.05em;
+  display: inline-block;
+  translate: 0 -0.06em;
 }
 
 .goal-button,
@@ -367,11 +366,6 @@ body {
   line-height: 1;
 }
 
-.score-number {
-  font-weight: 300;
-  letter-spacing: -0.02em;
-}
-
 .score-total {
   margin-top: 6px;
   color: var(--text-2);
@@ -451,6 +445,7 @@ body {
 .working {
   width: min(460px, 100%);
   margin-top: 20px;
+  scroll-margin-block: 72px 24px;
   padding: 20px 24px;
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -822,16 +817,29 @@ select {
     padding-block: 8px 24px;
   }
 
+  .summary {
+    gap: 2px;
+    padding-bottom: 16px;
+  }
+
   .summary .halo {
-    margin: 20px 0 16px;
+    margin: 14px 0 12px;
   }
 
   .parts {
-    margin-top: 10px;
+    margin-top: 6px;
+  }
+
+  .parts > div {
+    padding-block: 6px;
+  }
+
+  .insight {
+    margin-top: 6px;
   }
 
   .summary .button-row {
-    margin-top: 14px;
+    margin-top: 12px;
   }
 }
 

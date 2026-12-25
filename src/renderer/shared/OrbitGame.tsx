@@ -97,6 +97,7 @@ export function OrbitGame({ size, practice = false, onFinish }: OrbitGameProps) 
     <div
       ref={area}
       className="orbit"
+      data-done={done}
       tabIndex={-1}
       role="application"
       aria-label={`Orbit. ${instruction} Press Space.`}
