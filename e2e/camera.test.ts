@@ -87,7 +87,8 @@ it('still notices it in a dim room, through the grain', async () => {
     await window.click('text=Allow camera');
     await until((s) => s.phase === 'studying', 40_000);
     await skipWaiting(app);
-    const prompted = await until((s) => s.prompt !== null, 35_000);
+    // The video lasts 26 seconds, but a slow test machine can take 36 to play it.
+    const prompted = await until((s) => s.prompt !== null, 75_000);
     expect(prompted.prompt).toMatchObject({ kind: 'long-closure' });
     expect(errors).toEqual([]);
   } finally {
