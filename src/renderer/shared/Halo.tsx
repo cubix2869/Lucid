@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useDrift } from './drift';
 import { drawGlow, drawLitArc, drawRibbon, prepareCanvas } from './ribbon';
 
 /** Room around the ring for its glow, as a multiple of the ring's diameter. */
@@ -33,12 +34,13 @@ export function Halo({ size, tone = 'full', breathing = true, fraction = null, r
   const glow = useRef<HTMLCanvasElement>(null);
   const near = useRef<HTMLCanvasElement>(null);
   const far = useRef<HTMLCanvasElement>(null);
+  const swell = useRef<HTMLDivElement>(null);
   const lit = useRef<HTMLCanvasElement>(null);
   const ratio = usePixelRatio();
   const box = Math.round(size * BLEED);
 
-  // The ribbon is painted once per size. Breathing only moves finished layers,
-  // which the compositor does at almost no cost.
+  // The ribbon is painted once per size. After that, only finished layers move.
+  useDrift(breathing, near, far, swell);
   useLayoutEffect(() => {
     const center = box / 2;
     const radius = size / 2;
@@ -81,9 +83,11 @@ export function Halo({ size, tone = 'full', breathing = true, fraction = null, r
 
   const layer = { width: box, height: box };
   return (
-    <div className="halo" data-tone={tone} data-breathing={breathing} data-reveal={reveal} style={{ width: size, height: size }}>
+    <div className="halo" data-tone={tone} data-reveal={reveal} style={{ width: size, height: size }}>
       <div className="halo-light" aria-hidden="true" style={{ ...layer, margin: (size - box) / 2 }}>
-        <canvas ref={glow} className="halo-glow" style={layer} />
+        <div ref={swell}>
+          <canvas ref={glow} className="halo-glow" style={layer} />
+        </div>
         <canvas ref={far} className="halo-far" style={layer} />
         <canvas ref={near} className="halo-near" style={layer} />
         {hasArc && <canvas ref={lit} className="halo-lit" data-reveal={reveal} style={layer} />}
