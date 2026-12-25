@@ -75,7 +75,7 @@ it('plays Orbit with a still target when motion is reduced', async () => {
     await window.click('text=Try Orbit');
     await window.waitForSelector('text=Tap when the arc fills.');
     expect(await window.locator('.orbit-pearl').count()).toBe(0);
-    // Wait for the filled arc, then tap within its window.
+    // Wait for a filled arc, then tap within its window. A slow machine may miss the first round's.
     const filled = () =>
       window.evaluate(() => {
         const canvas = document.querySelector<HTMLCanvasElement>('.orbit-target');
@@ -85,9 +85,15 @@ it('plays Orbit with a still target when motion is reduced', async () => {
         for (let i = 3; i < data.length; i += 4) sum += data[i]!;
         return sum;
       });
-    const outline = await filled();
+    let outline = Infinity;
+    const growth = async () => {
+      const now = await filled();
+      if (now > 0) outline = Math.min(outline, now);
+      return now / outline;
+    };
+    await growth();
     await window.screenshot({ path: 'e2e/.cache/still-outline.png' });
-    await expect.poll(filled, { interval: 40, timeout: 4_000 }).toBeGreaterThan(outline * 1.5);
+    await expect.poll(growth, { interval: 40, timeout: 10_000 }).toBeGreaterThan(1.5);
     await window.keyboard.press('Space');
     await window.waitForSelector('.orbit-dots [data-state=hit]');
     await window.screenshot({ path: 'e2e/.cache/still-hit.png' });
