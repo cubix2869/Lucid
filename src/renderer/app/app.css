@@ -841,6 +841,10 @@ select {
   padding: 0;
 }
 
+.history-detail .question {
+  margin-top: 24px;
+}
+
 .history-empty {
   display: flex;
   flex-direction: column;

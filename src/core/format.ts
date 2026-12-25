@@ -18,10 +18,13 @@ export function formatDuration(ms: number): string {
   return rest === 0 ? `${Math.floor(minutes / 60)} h` : `${Math.floor(minutes / 60)} h ${rest} min`;
 }
 
-/** "4 min 30 sec", for the score's working, where rounding would mislead. */
+/** "4 min 30 sec" or "1 h 2 min 3 sec", for the score's working, where rounding would mislead. */
 export function formatExact(ms: number): string {
   const seconds = Math.round(Math.max(0, ms) / 1000);
-  const minutes = Math.floor(seconds / 60);
-  if (minutes === 0) return `${seconds} sec`;
-  return seconds % 60 === 0 ? `${minutes} min` : `${minutes} min ${seconds % 60} sec`;
+  const parts = [
+    [Math.floor(seconds / 3600), 'h'],
+    [Math.floor((seconds % 3600) / 60), 'min'],
+    [seconds % 60, 'sec'],
+  ].filter(([amount]) => amount !== 0);
+  return parts.length === 0 ? '0 sec' : parts.map((part) => part.join(' ')).join(' ');
 }

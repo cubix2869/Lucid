@@ -61,7 +61,8 @@ describe('time labels', () => {
     expect(formatClock(3_600_000)).toBe('1:00:00');
   });
   it('keeps seconds in the working', () => {
-    expect([270_000, 180_000, 45_000].map(formatExact)).toEqual(['4 min 30 sec', '3 min', '45 sec']);
+    expect([270_000, 180_000, 45_000, 0].map(formatExact)).toEqual(['4 min 30 sec', '3 min', '45 sec', '0 sec']);
+    expect([3_600_000, 3_723_000, 33_000_000].map(formatExact)).toEqual(['1 h', '1 h 2 min 3 sec', '9 h 10 min']);
   });
   it('names durations', () => {
     expect([40_000, 3_000_000, 3_600_000, 3_900_000].map(formatDuration)).toEqual(['40 sec', '50 min', '1 h', '1 h 5 min']);
