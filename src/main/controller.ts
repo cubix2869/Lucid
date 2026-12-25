@@ -679,6 +679,7 @@ export class SessionController {
       return this.changed();
     }
     if (this.phase === 'calibrating') return this.continueWithoutCamera();
+    if (this.cameraTest) return this.setCameraTest(false);
     if (session) {
       session.cues = false;
       session.detector?.reset();

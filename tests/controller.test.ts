@@ -465,6 +465,39 @@ describe('choices', () => {
   });
 });
 
+describe('the camera test in Settings', () => {
+  const testing = (): Harness => new Harness().send({ type: 'test-camera', on: true }).cameraUp();
+
+  it('shows the picture, watches for shut eyes, and closes the camera', () => {
+    const h = testing().run(4_300);
+    expect(h.camera).toMatchObject({ open: true, preview: true });
+    expect(h.snap.eyeCheck?.step).toBe('shut');
+    expect(h.run(2_500).run(1_500, closedPose).run(300).snap.eyeCheck?.step).toBe('seen');
+    expect(h.send({ type: 'test-camera', on: false }).snap).toMatchObject({ cameraTest: false, eyeCheck: null });
+    expect(h.camera.open).toBe(false);
+  });
+
+  it('ends when camera cues are turned off', () => {
+    const h = testing().send({ type: 'set-cues', on: false });
+    expect(h.snap).toMatchObject({ cameraTest: false, settings: { cameraCues: false } });
+    expect(h.camera.open).toBe(false);
+  });
+
+  it('starts over with another camera', () => {
+    const h = testing().run(6_800).run(1_500, closedPose).run(300).send({ type: 'set-device', id: 'b' });
+    expect(h.snap).toMatchObject({ cameraTest: true, settings: { deviceId: 'b' } });
+    expect(h.snap.eyeCheck?.step).not.toBe('seen');
+    expect(h.camera).toMatchObject({ open: true, preview: true, starts: 2 });
+  });
+
+  it('ends when the camera fails, says why, and forgets it once cues are switched', () => {
+    const h = testing();
+    h.controller.cameraFailed(h.camera.token, 'busy');
+    expect(h.snap).toMatchObject({ cameraTest: false, camera: { status: 'failed', error: 'busy' } });
+    expect(h.send({ type: 'set-cues', on: true }).snap.camera.error).toBeNull();
+  });
+});
+
 describe('late and early events', () => {
   it('ignores a camera that was already closed', () => {
     const h = new Harness().begin().run(minutes(2));

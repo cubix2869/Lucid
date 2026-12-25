@@ -83,13 +83,14 @@ it.each(Array.from({ length: 40 }, (_, i) => i + 1))('any order of events keeps 
 
     // Only the tracking status depends on time alone, and ticks report it.
     if (h.controller.needsTick) h.controller.tick();
-    if (h.shown) expect(h.views.shown, `step ${step} after ${history.slice(-3).join(' > ')}`).toEqual(h.views.actual);
+    if (history.some((p) => p !== 'idle')) expect(h.views.shown, `step ${step} after ${history.slice(-3).join(' > ')}`).toEqual(h.views.actual);
     const after = h.snap;
     const { phase } = after;
     const context = `step ${step}, ${history.slice(-5).join(' > ')} > ${phase}`;
     // The camera is closed whenever nothing should be watching.
     const mayWatch = phase === 'calibrating' || phase === 'studying' || phase === 'playing' || after.cameraTest;
     if (!mayWatch) expect(h.camera.open, context).toBe(false);
+    if (after.cameraTest) expect(h.camera.open, context).toBe(true);
     if (phase === 'playing' && h.camera.open) expect(h.camera.inference, context).toBe(false);
     if (phase === 'studying' && h.camera.open) expect(h.camera.inference, context).toBe(true);
     // Prompts belong to studying, games to playing.
