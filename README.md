@@ -80,9 +80,15 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 ## Check it on your Mac
 
-Results of the automated checks are listed below.
+Every push runs these checks on GitHub's Macs, on macOS 26 and 27:
 
-These need a person, and are not verified yet:
+- The unit tests, including the worked example that scores 81.
+- The packaged app starts, loads its bundled model with the network cut off, and calibrates.
+- With the window minimized, the real face model watches a rendered face at 9 to 10 frames per second. It notices the one long closure, and ignores blinks, a glance down and an empty chair.
+- The app in front stays in front while the card shows, when "Play" is clicked, and during Orbit. It gets its keyboard back afterwards. This holds for a window and for a full-screen app.
+- The camera process ends on Pause, "Turn off" and End, and the network log shows no contact with any host.
+
+These need a person and a real camera, and are **not verified yet**:
 
 - [ ] Start a session with your own camera, and with glasses if you wear them, in the light you study in.
 - [ ] Blink, stretch, drink and write on paper for ten minutes. Nothing should appear.

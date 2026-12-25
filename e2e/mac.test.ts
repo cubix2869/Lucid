@@ -8,7 +8,15 @@ import { launch, panelPage, skipWaiting } from './app';
 const run = (command: string, ...args: string[]): string => execFileSync(command, args, { encoding: 'utf8' });
 /** Process id of the app that has the menu bar. */
 const frontmost = (): number =>
-  Number(/"pid"\s*=\s*(\d+)/.exec(run('lsappinfo', 'info', '-only', 'pid', run('lsappinfo', 'front').trim()))?.[1]);
+  Number(
+    run(
+      'osascript',
+      '-l',
+      'JavaScript',
+      '-e',
+      "ObjC.import('AppKit'); $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier",
+    ),
+  );
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Clicks with the system's own mouse events, unlike Playwright's, which skip the window server. */
