@@ -3,7 +3,7 @@ import { launch, panelPage, skipWaiting } from './app';
 
 
 it('runs a session from Start to Score, with Orbit in the panel', async () => {
-  const { app, window, until, errors } = await launch({ camera: 'simulated', speed: 1 });
+  const { app, window, until, send, errors } = await launch({ camera: 'simulated', speed: 1 });
   const play = (name: 'long closure') =>
     app.evaluate((_, n) => {
       const { controller } = globalThis.lucidTest;
@@ -20,6 +20,18 @@ it('runs a session from Start to Score, with Orbit in the panel', async () => {
     await window.keyboard.type('Finish three least-squares problems');
     await window.keyboard.press('Enter');
     await window.waitForSelector('.goal-button >> text=Finish three');
+
+    // A long goal is cut short inside the ring, and moves nothing.
+    const place = () =>
+      window.$eval('.goal-button', (goal) => {
+        const ring = goal.closest('.halo')!.getBoundingClientRect();
+        const { left, right } = goal.getBoundingClientRect();
+        return { inside: left > ring.left && right < ring.right, centre: Math.round((left + right) / 2 - (ring.left + ring.right) / 2) };
+      });
+    await send({ type: 'set-goal', goal: 'Finish three least-squares problems, '.repeat(3) });
+    await window.waitForSelector('.goal-button >> text=problems, Finish');
+    expect(await place()).toEqual({ inside: true, centre: 0 });
+    await send({ type: 'set-goal', goal: 'Finish three least-squares problems' });
 
     await window.click('text=Start session');
     await window.click('text=Allow camera');

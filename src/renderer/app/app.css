@@ -156,6 +156,7 @@ body {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   color: var(--text-2);
   line-height: 1.4;
   text-align: center;
@@ -279,7 +280,8 @@ body {
 
 .review-goal {
   max-width: 460px;
-  margin-top: 16px;
+  margin: 16px 0 12px;
+  overflow-wrap: anywhere;
   color: var(--ice);
   font-size: 18px;
   text-align: center;
@@ -815,6 +817,7 @@ select {
 }
 
 .history-heading strong {
+  overflow-wrap: anywhere;
   color: var(--text);
   font-size: 17px;
   font-weight: 500;

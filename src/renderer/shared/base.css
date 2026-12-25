@@ -158,6 +158,8 @@ button {
 .halo {
   position: relative;
   display: grid;
+  /* Long content must shrink to the ring instead of widening it. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   flex: none;
 }
