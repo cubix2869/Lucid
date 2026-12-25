@@ -8,6 +8,14 @@ describe('message validation', () => {
     expect(parseHistoryRequest({ type: 'delete', id: 'a' })).toEqual({ type: 'delete', id: 'a' });
   });
   it.each([
+    { type: 'answer', productivity: 0 },
+    { type: 'answer', productivity: null },
+    { type: 'set-goal', goal: 'x'.repeat(100) },
+    { type: 'set-sensitivity', value: 'quiet' },
+    { type: 'set-sensitivity', value: 'standard' },
+    { type: 'prompt-false-alarm', id: 0 },
+  ])('accepts %j', (value) => expect(parseCommand(value)).toEqual(value));
+  it.each([
     null,
     'start',
     [],
@@ -18,6 +26,8 @@ describe('message validation', () => {
     { type: 'answer' },
     { type: 'set-goal', goal: 'x'.repeat(101) },
     { type: 'set-cues', on: 1 },
+    { type: 'set-sensitivity', value: 'loud' },
+    { type: 'prompt-play', id: 0.5 },
     { type: 'prompt-play', id: -1 },
   ])('rejects %j', (value) => expect(parseCommand(value)).toBeNull());
 });

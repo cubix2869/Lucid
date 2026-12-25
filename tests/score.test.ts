@@ -64,6 +64,11 @@ describe('15-second blocks', () => {
     expect(r.flaggedMs).toBe(15 * s);
   });
 
+  it('takes cues in any order', () => {
+    const r = summarizeBlocks(60 * s, all(60 * s), [episode(1, [50 * s, 52 * s], [5 * s, 7 * s]), episode(2, [1 * s, 3 * s])]);
+    expect(r.flaggedMs).toBe(30 * s);
+  });
+
   it('leaves an adjacent block alone when an event ends on the boundary', () => {
     expect(summarizeBlocks(30 * s, all(30 * s), [episode(1, [12 * s, 15 * s])]).flaggedMs).toBe(15 * s);
   });

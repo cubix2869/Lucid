@@ -84,4 +84,22 @@ describe('prompt policy', () => {
     p.resetCompleted(11 * min);
     expect(showAt(p, 20 * min)).toBe('break');
   });
+
+  it('forgets resets from more than 45 active minutes ago', () => {
+    const p = new PromptPolicy();
+    p.resetCompleted(2 * min);
+    p.resetCompleted(11 * min);
+    expect(showAt(p, 47 * min)).toBe('break');
+    expect(showAt(p, 56 * min)).toBe('reset');
+  });
+
+  it('shows a head dip only at the standard level, and not while writing', () => {
+    const dip = cue({ kind: 'head-dip' });
+    const p = new PromptPolicy();
+    expect(p.evaluate(dip, at(5 * min)).show).toBe(true);
+    expect(p.evaluate(dip, at(5 * min, { writing: true }))).toEqual({ show: false, reason: 'writing' });
+    expect(p.evaluate(cue(), at(5 * min, { writing: true })).show).toBe(true);
+    const quietDip = p.evaluate({ ...dip, level: 'quiet' }, at(5 * min, { sensitivity: 'quiet' }));
+    expect(quietDip).toEqual({ show: false, reason: 'sensitivity' });
+  });
 });

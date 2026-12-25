@@ -57,6 +57,44 @@ describe('storage', () => {
     expect(store.history().map((r) => r.id)).toEqual(['ok']);
   });
 
+  it.each([
+    { id: '' },
+    { activeMs: -1 },
+    { startedAt: '1' },
+    { resets: null },
+    { productivity: 101 },
+    { productivity: '50' },
+    { schema: 2 },
+  ])('does not trust a record with %j', (wrong) => {
+    const records = [{ ...record('bad', 2), ...wrong }, { ...record('ok', 1), productivity: 100, cameraUsed: true, goal: 'Read' }];
+    writeFileSync(join(folder, 'history.json'), JSON.stringify({ schema: 1, records }));
+    expect(new Store(folder).history()).toEqual([records[1]]);
+    expect(existsSync(join(folder, 'history.json.damaged'))).toBe(true);
+  });
+
+  it('drops malformed cameras and settings but keeps the rest', () => {
+    const devices = [{ id: 'a', label: 'Desk' }, { id: 1, label: 'x' }, { id: 'b' }, null];
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ devices, deviceId: 7, sensitivity: 'loud', cameraCues: false }));
+    const expected = { devices: [devices[0]], deviceId: null, sensitivity: 'standard', cameraCues: false };
+    expect(new Store(folder).settings()).toMatchObject(expected);
+  });
+
+  it('makes no copy of a healthy file', () => {
+    new Store(folder).saveRecord(record('a', 1));
+    new Store(folder);
+    expect(readdirSync(folder)).toEqual(['history.json']);
+  });
+
+  it('sorts by start time, and adds a recovered session only if it was not saved', () => {
+    const store = new Store(folder);
+    store.saveRecord(record('new', 9));
+    store.saveRecord(record('old', 3));
+    store.saveDraft({ ...record('old', 3), activeMs: 5 });
+    const again = new Store(folder).history();
+    expect(again.map((r) => r.id)).toEqual(['new', 'old']);
+    expect(again[1]!.activeMs).toBe(60_000);
+  });
+
   it('recovers a session that was cut off, once', () => {
     new Store(folder).saveDraft(record('cut', 5));
     const store = new Store(folder);
