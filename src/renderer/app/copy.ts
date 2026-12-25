@@ -6,7 +6,7 @@ import type { CameraError } from '../../shared/types';
 export const cameraErrors: Record<CameraError, { short: string; long: string }> = {
   denied: {
     short: 'Camera not allowed',
-    long: 'macOS is not letting Lucid use the camera. You can allow it in System Settings, under Privacy & Security, Camera.',
+    long: 'macOS is blocking the camera for Lucid.',
   },
   'not-found': { short: 'No camera found', long: 'No camera is connected.' },
   busy: { short: 'Camera in use', long: 'The camera did not open. Another app may be using it.' },

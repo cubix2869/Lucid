@@ -83,3 +83,34 @@ it('plays a practice game with the keyboard and leaves no trace', async () => {
     await app.close();
   }
 });
+
+it('offers every way out of a camera problem, even in the smallest window', async () => {
+  const { app, window, until, send, errors } = await launch({ camera: 'simulated' });
+  try {
+    await app.evaluate(({ BrowserWindow }) => {
+      const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
+      const [width, height] = main.getMinimumSize();
+      main.setSize(width!, height!);
+    });
+    await window.click('text=Start session');
+    await window.click('text=Allow camera');
+    for (const error of ['denied', 'busy', 'not-found', 'model', 'disconnected', 'timeout', 'no-face'] as const) {
+      await until((s) => s.phase === 'calibrating');
+      await app.evaluate((_, e) => {
+        const { controller } = globalThis.lucidTest;
+        controller.cameraFailed((controller as unknown as { cameraToken: number }).cameraToken, e);
+      }, error);
+      await window.waitForSelector('text=Continue without camera');
+      const buttons = await window.$$eval('.controls button', (all) =>
+        all.map((b) => ({ text: b.textContent, inside: b.getBoundingClientRect().bottom <= innerHeight })),
+      );
+      expect(buttons.map((b) => b.text)).toEqual(expect.arrayContaining(['Continue without camera', 'Retry']));
+      expect(buttons.some((b) => b.text === 'Open System Settings')).toBe(error === 'denied');
+      expect(buttons.filter((b) => !b.inside)).toEqual([]);
+      await send({ type: 'retry-camera' });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await app.close();
+  }
+});
