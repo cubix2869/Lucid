@@ -136,6 +136,17 @@ describe('storage', () => {
     expect(readdirSync(folder)).toEqual(['history.json']);
   });
 
+  it('saves an earlier session before a new draft takes its place', () => {
+    const store = new Store(folder);
+    mkdirSync(join(folder, 'history.json.tmp'));
+    expect(store.saveRecord(record('a', 5))).toBe(false);
+    store.saveDraft(record('a', 5));
+    rmSync(join(folder, 'history.json.tmp'), { recursive: true });
+    store.saveDraft(record('b', 9));
+    // Lucid is cut off here.
+    expect(new Store(folder).history().map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
   it('writes summaries only', () => {
     new Store(folder).saveRecord(record('a', 1));
     expect(readdirSync(folder)).toEqual(['history.json']);

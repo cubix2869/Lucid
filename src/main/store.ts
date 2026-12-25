@@ -59,6 +59,8 @@ const DRAFT = 'unfinished.json';
 export class Store {
   private current: Settings;
   private records: SessionRecord[];
+  /** The history on disk is older than `records`, because the disk refused the last save. */
+  private behind = false;
 
   constructor(private readonly folder: string) {
     mkdirSync(folder, { recursive: true });
@@ -89,7 +91,7 @@ export class Store {
     return this.records;
   }
 
-  /** False if the disk refused it. The next save of any session then tries again. */
+  /** False if the disk refused it. The next save of a session or a draft then tries again. */
   saveRecord(record: SessionRecord): boolean {
     const others = this.records.filter((r) => r.id !== record.id);
     return this.setRecords([record, ...others].sort((a, b) => b.startedAt - a.startedAt));
@@ -109,6 +111,8 @@ export class Store {
 
   /** The running session's summary so far, or null once it has ended. */
   saveDraft(record: SessionRecord | null): void {
+    // The draft on disk may be all there is of an earlier session.
+    if (this.behind) this.setRecords(this.records);
     if (record) return void this.write(DRAFT, record);
     try {
       rmSync(join(this.folder, DRAFT), { force: true });
@@ -126,7 +130,8 @@ export class Store {
 
   private setRecords(records: SessionRecord[]): boolean {
     this.records = records.slice(0, config.session.historyLimit);
-    return this.write('history.json', { schema: 1, records: this.records });
+    this.behind = !this.write('history.json', { schema: 1, records: this.records });
+    return !this.behind;
   }
 
   private read(name: string): unknown {
