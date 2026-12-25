@@ -147,6 +147,20 @@ describe('storage', () => {
     expect(new Store(folder).history().map((r) => r.id)).toEqual(['b', 'a']);
   });
 
+  it('keeps a recovered session while the disk stays full, unless it is deleted', () => {
+    new Store(folder).saveDraft(record('cut', 5));
+    mkdirSync(join(folder, 'history.json.tmp'));
+    // Another session starts, and is too short to keep.
+    const store = new Store(folder);
+    store.saveDraft(record('short', 9));
+    store.saveDraft(null);
+    const again = new Store(folder);
+    expect(again.history().map((r) => r.id)).toEqual(['cut']);
+    again.clear();
+    rmSync(join(folder, 'history.json.tmp'), { recursive: true });
+    expect(new Store(folder).history()).toEqual([]);
+  });
+
   it('writes summaries only', () => {
     new Store(folder).saveRecord(record('a', 1));
     expect(readdirSync(folder)).toEqual(['history.json']);

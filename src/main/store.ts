@@ -61,6 +61,8 @@ export class Store {
   private records: SessionRecord[];
   /** The history on disk is older than `records`, because the disk refused the last save. */
   private behind = false;
+  /** The session in the draft on disk. */
+  private drafted: string | null = null;
 
   constructor(private readonly folder: string) {
     mkdirSync(folder, { recursive: true });
@@ -111,11 +113,21 @@ export class Store {
 
   /** The running session's summary so far, or null once it has ended. */
   saveDraft(record: SessionRecord | null): void {
-    // The draft on disk may be all there is of an earlier session.
     if (this.behind) this.setRecords(this.records);
-    if (record) return void this.write(DRAFT, record);
+    // Until the history can be written, an earlier session may exist only in the draft.
+    if (this.behind && this.draftIsFinished() && record?.id !== this.drafted) return;
+    if (!record) this.removeDraft();
+    else if (this.write(DRAFT, record)) this.drafted = record.id;
+  }
+
+  private draftIsFinished(): boolean {
+    return this.records.some((r) => r.id === this.drafted);
+  }
+
+  private removeDraft(): void {
     try {
       rmSync(join(this.folder, DRAFT), { force: true });
+      this.drafted = null;
     } catch (error) {
       console.error(`Could not remove ${DRAFT}`, error);
     }
@@ -125,12 +137,16 @@ export class Store {
   private recoverDraft(): void {
     const draft = readRecord(this.read(DRAFT));
     if (!draft) return;
-    if (this.records.some((r) => r.id === draft.id) || this.saveRecord(draft)) this.saveDraft(null);
+    this.drafted = draft.id;
+    if (this.draftIsFinished() || this.saveRecord(draft)) this.removeDraft();
   }
 
   private setRecords(records: SessionRecord[]): boolean {
+    const wasFinished = this.draftIsFinished();
     this.records = records.slice(0, config.session.historyLimit);
     this.behind = !this.write('history.json', { schema: 1, records: this.records });
+    // Its session has reached the history, or was deleted from it.
+    if (wasFinished && !(this.behind && this.draftIsFinished())) this.removeDraft();
     return !this.behind;
   }
 
