@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatDuration } from '../../core/format';
 import { computeScore } from '../../core/score';
 import type { HistoryRequest, SessionRecord } from '../../shared/types';
@@ -23,6 +23,25 @@ export function History() {
   const [selected, setSelected] = useState<string | null>(null);
   const [rating, setRating] = useState(false);
   const [confirming, setConfirming] = useState<Confirming>(null);
+  /** The row to focus after going back to the list. */
+  const returnTo = useRef<string | null>(null);
+  const asked = useRef(false);
+  const ask = (what: Confirming): void => {
+    asked.current = true;
+    setConfirming(what);
+  };
+  /** The button that asked gets the focus back when the answer is no. */
+  const refocus = (button: HTMLButtonElement | null): void => {
+    if (!button || !asked.current) return;
+    asked.current = false;
+    button.focus();
+  };
+  /** Escape takes back the question before it closes the sheet. */
+  const keepOnEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    setConfirming(null);
+  };
 
   const request = useCallback(async (message: HistoryRequest) => {
     setRecords(await window.lucid.history(message));
@@ -33,6 +52,8 @@ export function History() {
   const record = records.find((r) => r.id === selected);
   if (record) {
     const back = (): void => {
+      returnTo.current = record.id;
+      asked.current = false;
       setSelected(null);
       setRating(false);
       setConfirming(null);
@@ -40,12 +61,12 @@ export function History() {
     return (
       <div className="history-detail">
         <div className="history-toolbar">
-          <button className="button quiet small" onClick={back}>
+          <button className="button quiet small" autoFocus onClick={back}>
             <BackIcon />
             All sessions
           </button>
           {confirming === 'one' ? (
-            <span className="confirm" role="alertdialog" aria-label="Delete this session?">
+            <span className="confirm" role="alertdialog" aria-label="Delete this session?" onKeyDown={keepOnEscape}>
               Delete this session?
               <button
                 className="button secondary small"
@@ -62,7 +83,13 @@ export function History() {
               </button>
             </span>
           ) : (
-            <button className="icon-button" aria-label="Delete session" title="Delete session" onClick={() => setConfirming('one')}>
+            <button
+              ref={refocus}
+              className="icon-button"
+              aria-label="Delete session"
+              title="Delete session"
+              onClick={() => ask('one')}
+            >
               <TrashIcon />
             </button>
           )}
@@ -108,7 +135,15 @@ export function History() {
           const result = computeScore(r);
           return (
             <li key={r.id}>
-              <button className="history-row" onClick={() => setSelected(r.id)}>
+              <button
+                ref={(row) => {
+                  if (!row || returnTo.current !== r.id) return;
+                  returnTo.current = null;
+                  row.focus();
+                }}
+                className="history-row"
+                onClick={() => setSelected(r.id)}
+              >
                 <span className="history-date">
                   {formatDate(r.startedAt)}
                   <small>{timeLabel.format(r.startedAt)}</small>
@@ -128,7 +163,7 @@ export function History() {
       </ul>
       <footer className="history-footer">
         {confirming === 'all' ? (
-          <span className="confirm" role="alertdialog" aria-label="Clear all sessions?">
+          <span className="confirm" role="alertdialog" aria-label="Clear all sessions?" onKeyDown={keepOnEscape}>
             Clear all {records.length === 1 ? 'history' : `${records.length} sessions`}? This can’t be undone.
             <button
               className="button secondary small"
@@ -145,7 +180,7 @@ export function History() {
             </button>
           </span>
         ) : (
-          <button className="button quiet small" onClick={() => setConfirming('all')}>
+          <button ref={refocus} className="button quiet small" onClick={() => ask('all')}>
             Clear history
           </button>
         )}

@@ -81,7 +81,7 @@ export function Halo({ size, tone = 'full', breathing = true, fraction = null, r
 
   const layer = { width: box, height: box };
   return (
-    <div className="halo" data-tone={tone} data-breathing={breathing} style={{ width: size, height: size }}>
+    <div className="halo" data-tone={tone} data-breathing={breathing} data-reveal={reveal} style={{ width: size, height: size }}>
       <div className="halo-light" aria-hidden="true" style={{ ...layer, margin: (size - box) / 2 }}>
         <canvas ref={glow} className="halo-glow" style={layer} />
         <canvas ref={far} className="halo-far" style={layer} />

@@ -190,6 +190,12 @@ button {
 }
 
 /* Minutes-slow drift. The layers never turn far, so the light keeps its side. */
+@keyframes breathe {
+  from {
+    opacity: 0.72;
+  }
+}
+
 @keyframes drift-near {
   from {
     transform: rotate(-5deg);
@@ -209,6 +215,11 @@ button {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The light swells and settles, slower than a resting breath. */
+  .halo[data-breathing='true'][data-tone='full'] .halo-glow {
+    animation: breathe 7s ease-in-out infinite alternate;
+  }
+
   .halo[data-breathing='true'] .halo-near {
     animation: drift-near 23s ease-in-out infinite alternate;
   }
@@ -312,8 +323,16 @@ button {
   font-size: 15px;
 }
 
-.orbit[data-done='true'] :is(.orbit-instruction, .orbit-footer button) {
+.orbit[data-done='true'] .orbit-instruction {
   visibility: hidden;
+}
+
+.orbit[data-done='true'] .orbit-footer {
+  justify-content: center;
+}
+
+.orbit[data-done='true'] .orbit-footer button {
+  display: none;
 }
 
 .orbit-arm {
@@ -363,6 +382,7 @@ button {
 
 .orbit-footer {
   display: flex;
+  min-height: 32px;
   align-items: center;
   justify-content: space-between;
   width: min(280px, 100%);

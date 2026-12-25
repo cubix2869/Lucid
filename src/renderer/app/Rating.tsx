@@ -25,7 +25,6 @@ export function Rating({ hasGoal, value, onChoose }: RatingProps) {
           <button
             key={choice.value}
             className="rating-choice"
-            aria-label={label ? `${choice.value} percent, ${label}` : `${choice.value} percent`}
             aria-pressed={value === choice.value}
             onClick={() => onChoose(choice.value)}
           >
@@ -51,7 +50,7 @@ export function Rating({ hasGoal, value, onChoose }: RatingProps) {
                 )}
               </svg>
               <span>{choice.value}</span>
-            </span>
+            </span>{' '}
             <span className="rating-label">{label}</span>
           </button>
         );

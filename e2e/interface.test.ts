@@ -48,12 +48,12 @@ it('runs a session from Start to Score, with Orbit in the panel', async () => {
     await app.evaluate(() => globalThis.lucidTest.controller.handle({ type: 'end' }));
     await until((s) => s.phase === 'reviewing');
     await window.waitForSelector('text=How much did you get done?');
-    await window.click('[aria-label^="75 percent"]');
+    await window.click('.rating-choice:has-text("75")');
     await window.waitForSelector('text=Session complete');
     expect(await window.textContent('.score-number')).toBe('75');
     expect(await window.textContent('.facts')).toContain('1 reset');
     await window.click('text=Edit');
-    await window.click('[aria-label^="100 percent"]');
+    await window.click('.rating-choice:has-text("100")');
     expect(await window.textContent('.score-number')).toBe('100');
     await window.click('text=How it’s calculated');
     await window.waitForSelector('text=Camera coverage');

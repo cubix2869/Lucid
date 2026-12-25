@@ -76,6 +76,7 @@ body {
   /* The ring stays put as controls change between states. */
   height: 120px;
   margin-top: clamp(32px, 7.4vh, 56px);
+  animation: appear 260ms ease-out;
 }
 
 .button-row {
@@ -147,7 +148,7 @@ body {
 }
 
 .goal-input::placeholder {
-  color: #6f788a;
+  color: #838c9f;
 }
 
 .goal-label {
@@ -268,6 +269,7 @@ body {
 
 .review {
   gap: 8px;
+  animation: appear 260ms ease-out;
 }
 
 .eyebrow {
@@ -477,6 +479,11 @@ body {
 
 .working p + p {
   margin-top: 12px;
+}
+
+/* The words arrive as the arc closes. */
+.halo[data-reveal='true'] ~ * {
+  animation: appear 420ms 380ms ease-out backwards;
 }
 
 /* In-app prompt */

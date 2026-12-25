@@ -16,7 +16,7 @@ it('works without a camera, and history survives a restart until deleted', async
   await second.window.click('.history-row');
   await second.window.waitForSelector('text=No score');
   await second.window.click('text=Add progress');
-  await second.window.click('[aria-label^="50 percent"]');
+  await second.window.click('.rating-choice:has-text("50")');
   await second.window.waitForSelector('text=Productivity only');
   await second.app.close();
 
