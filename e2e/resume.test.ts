@@ -39,19 +39,22 @@ it('closes a camera test with Settings, or when the window is hidden', async () 
     await window.click('[aria-label=Settings]');
     await window.click('button:text-is("Test")');
     await window.waitForSelector('.camera-test-video[data-live=true]', { timeout: 20_000 });
+    const hiddenAt = Date.now();
     await app.evaluate(({ BrowserWindow }) => {
       const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
       if (process.platform === 'linux') main.hide();
       else main.minimize();
     });
-    await expect.poll(captureOpen).toBe(false);
+    // macOS reports a minimized window only when its animation has ended.
+    await expect.poll(captureOpen, { timeout: 5_000 }).toBe(false);
+    console.log(`The camera test closed ${Date.now() - hiddenAt} ms after its window`);
     await app.evaluate(({ BrowserWindow }) => {
       const main = BrowserWindow.getAllWindows().find((w) => w.title === 'Lucid')!;
       if (process.platform === 'linux') main.show();
       else main.restore();
     });
     await window.click('button:text-is("Test")');
-    await expect.poll(captureOpen).toBe(true);
+    await expect.poll(captureOpen, { timeout: 5_000 }).toBe(true);
     await window.click('dialog[open] [aria-label=Close]');
     await expect.poll(captureOpen).toBe(false);
     expect(errors).toEqual([]);
