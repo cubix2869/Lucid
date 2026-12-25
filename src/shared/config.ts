@@ -62,40 +62,20 @@ export const config = {
     /** Both must rise above this to confirm that the eyes reopened. */
     openAbove: 0.68,
     /**
-     * Looking down also lowers the upper lids, to roughly 0.35 to 0.55 of the
-     * open ratio in tests with the bundled model, so a low ratio alone proves
-     * nothing. The model's blink score separates the two: in those tests it
-     * stayed near or below the ratio in a glance down, and rose well above it
-     * when the eyes were shut. A closure needs either a high score or a score
-     * that exceeds the larger ratio by a margin. It must keep that evidence
-     * while it lasts, since many glances down begin with a blink. Low ratios
-     * without it count as unknown.
+     * Looking down also lowers the upper lids, often below closeBelow, so a low
+     * ratio alone proves nothing. The model's blink score separates the two.
+     * What counts is how far it rises above the larger ratio. Measured on
+     * footage of real people: 0.35 to 0.7 for shut eyes, also with the head
+     * tilted 18 degrees down, and at most 0.33 during a long look at a desk.
+     * The evidence must last as long as the closure, since many glances down
+     * begin with a blink.
      */
-    startClosure: { blinkScore: 0.5, margin: 0.08 },
-    holdClosure: { blinkScore: 0.45, margin: 0.02 },
+    shut: { start: 0.43, hold: 0.36 },
     /**
-     * With low eyelids, looking down with the eyes alone can pass that test. A
-     * few of the person's own blinks show what shut means for them, and from
-     * then on a closure must come close to it. The gap between score and ratio
-     * at the peak of a blink was 0.35 to 0.53 for every lid shape tested, and
-     * mostly below 0.25 in such a glance. It shrinks as the head tilts down.
+     * Below this gap, low lids are clearly not shut and count as observed. In
+     * between, or tilted further than maxPitch, they are unknown.
      */
-    blinkReference: {
-      minBlinks: 4,
-      keep: 20,
-      maxBlinkMs: 450,
-      /** Blinks are measured only this close to the neutral angle. */
-      maxPitch: 6,
-      startShare: 0.7,
-      holdShare: 0.6,
-      /**
-       * Below this, lowered lids are clearly not shut, and count as observed.
-       * Beyond the largest tilt the two look too similar, and stay unknown.
-       */
-      lowered: { share: 0.25, perDegree: 0.015, maxPitch: 15 },
-      /** Subtracted from the needed gap for each degree of downward tilt. */
-      perDegree: 0.028,
-    },
+    lowered: { below: 0.1, maxPitch: 15 },
     medianWindow: 3,
     /** A continuous bilateral closure of this length is a strong cue. */
     longClosureMs: 1_800,

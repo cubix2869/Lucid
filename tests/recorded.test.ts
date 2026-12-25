@@ -1,14 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { computeBaseline } from '../src/core/calibration';
 import { DrowsinessDetector } from '../src/core/detector';
-import type { Cue, FaceSample, Interval } from '../src/core/types';
+import type { Cue, FaceSample } from '../src/core/types';
 
 /**
- * Numbers recorded from the bundled face model, watching a rendered head. In
- * each minute there are ordinary blinks, a look down with the eyes alone (25 to
- * 29.5 s), a look at notes with the head too (33 to 38 s, with two blinks), and
- * one real closure with the head tilted (50 to 52.6 s).
+ * Numbers that the bundled face model gave for footage of two real people. Only
+ * these numbers are kept here, not the footage or the landmarks.
+ *
+ * - looking-down: "head-pose-face-detection-male" from Intel's sample-videos
+ *   (CC BY 4.0), scaled down so that the face is as small as at arm's length
+ *   and more. After a blink the eyes rest on something below for six seconds.
+ * - eyes-shut: a clip by Wolfgang Langer from Pexels, reordered so that it opens
+ *   with open eyes. They are shut for five seconds, with the head tilted down.
  */
 function play(name: string) {
   const file = new URL(`./fixtures/${name}.json`, import.meta.url);
@@ -18,27 +22,29 @@ function play(name: string) {
   );
   const calibration = computeBaseline(samples.filter((s) => s.t < 4_000));
   if (!calibration.ok) throw new Error(calibration.reason);
-  const detector = new DrowsinessDetector(calibration.baseline);
+  const { baseline } = calibration;
+  const detector = new DrowsinessDetector(baseline);
   const cues: Cue[] = [];
-  for (const sample of samples) if (sample.t >= 4_000) cues.push(...detector.step(sample).cues);
-  return { detector, cues: cues.filter((c) => c.level === 'standard') };
+  let lidsLow = 0;
+  for (const sample of samples) {
+    if (sample.t < 4_000) continue;
+    cues.push(...detector.step(sample).cues);
+    if (sample.earLeft < 0.52 * baseline.earLeft && sample.earRight < 0.52 * baseline.earRight) lidsLow++;
+  }
+  return { detector, cues: cues.filter((c) => c.level === 'standard'), lidsLow };
 }
 
-const covered = (list: readonly Interval[], start: number, end: number): number =>
-  list.reduce((sum, i) => sum + Math.max(0, Math.min(i.end, end) - Math.max(i.start, start)), 0) / (end - start);
+it('stays silent while a real person looks down for six seconds', () => {
+  const { detector, cues, lidsLow } = play('looking-down');
+  // The lids alone would pass for shut, for about six seconds at 10 per second.
+  expect(lidsLow).toBeGreaterThan(50);
+  expect(cues).toEqual([]);
+  expect(detector.episodes).toEqual([]);
+});
 
-describe.each(['high-lids', 'low-lids'])('recorded signal, %s', (name) => {
-  const { detector, cues } = play(name);
-
-  it('notices only the real closure', () => {
-    expect(cues).toHaveLength(1);
-    expect(cues[0]!.kind).toBe('long-closure');
-    expect(cues[0]!.t).toBeGreaterThan(51_500);
-    expect(cues[0]!.t).toBeLessThan(53_000);
-    expect(detector.episodes).toHaveLength(1);
-  });
-
-  it('counts a look at notes as observed where the eyes are clearly not shut', () => {
-    expect(covered(detector.observed, 33_400, 37_700)).toBeGreaterThan(0.6);
-  });
+it('notices when a real person shuts their eyes', () => {
+  const { detector, cues } = play('eyes-shut');
+  expect(cues.map((c) => c.kind)).toEqual(['long-closure']);
+  const [interval] = detector.episodes[0]!.intervals;
+  expect(interval!.end - interval!.start).toBeGreaterThan(4_500);
 });

@@ -78,15 +78,20 @@ describe('ordinary behaviour stays silent', () => {
   });
 
   it('recognizes shut eyes at a tilted angle from the two signals together', () => {
-    const rig = new Rig().hold(2_300, { left: 0.27, right: 0.31, blink: 0.44 }).hold(3_000);
+    const rig = new Rig().hold(2_300, { left: 0.17, right: 0.2, blink: 0.65, pitchDown: 14 }).hold(3_000);
     expect(rig.standard()).toHaveLength(1);
   });
 
-  it('counts lowered lids as unknown, not as alert time', () => {
-    const rig = new Rig();
-    const before = rig.detector.observed.at(-1)!.end;
-    rig.hold(10_000, { left: 0.42, right: 0.4, blink: 0.4 });
-    expect(rig.detector.observed.at(-1)!.end - before).toBeLessThan(350);
+  it('counts lids that are clearly not shut as observed, and unclear ones as unknown', () => {
+    const observed = (blink: number): number => {
+      const rig = new Rig();
+      const before = rig.detector.observed.at(-1)!.end;
+      rig.hold(10_000, { left: 0.42, right: 0.4, blink });
+      expect(rig.cues).toEqual([]);
+      return rig.detector.observed.at(-1)!.end - before;
+    };
+    expect(observed(0.4)).toBeGreaterThan(9_500);
+    expect(observed(0.7)).toBeLessThan(350);
   });
 });
 

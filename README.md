@@ -23,7 +23,7 @@ Drag `Lucid.app` to Applications if you want to keep it. The build is signed ad 
 | `npm run dev` | Runs from source with live reload |
 | `npm run typecheck` | TypeScript, strict |
 | `npm test` | Unit tests with a fake clock and synthetic signals |
-| `npm run test:e2e` | Drives the real app, including the face model on a rendered face. Needs `ffmpeg` and, once, `npx playwright install chromium` |
+| `npm run test:e2e` | Drives the real app, including the face model on footage of a real person. Needs `ffmpeg`, and downloads the footage once |
 | `npm run package` | Builds `Lucid.app` and a `.dmg` in `release/` |
 | `npm run simulate` | Runs with a synthetic signal and a diagnostics window |
 
@@ -39,7 +39,7 @@ Every threshold, cooldown, weight and duration is in [`src/shared/config.ts`](sr
 
 - **Baseline.** Four seconds of usable frames give your own open-eye ratio for each eye, your head angle, and your face's size and position. It stays in memory for that session.
 - **Eyes.** The eye aspect ratio of each eye, relative to baseline, with separate thresholds for closing and opening. One bilateral closure of 1.8 seconds counts as a cue, and so do three closures of 0.65 seconds within 35 seconds.
-- **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart. After four ordinary blinks, Lucid also knows how shut your own eyes get, and a closure must come close to that for as long as it lasts. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
+- **Glancing down.** Looking down also lowers the upper lids, below the 0.52 threshold. The model's blink score tells the two apart: a closure needs a score well above the eye ratio, for as long as it lasts. Lids that are low but clearly not shut count as observed time, and anything in between is unknown.
 - **Head position.** A sustained drop and tilt is silent by itself. It needs a slow closure in the last 20 seconds.
 - **Unknown is unknown.** No face, bad light, a steep angle, a frozen feed or a gap over 350 ms never becomes a closure, and never counts as alert or drowsy.
 - **Interrupting.** Detection and interruption are separate. A cue in the first minute, during a cooldown or while muted is recorded for the score, and is not shown later.
@@ -73,7 +73,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 
 - Lucid notices visible cues. It cannot tell whether you are concentrating, and it is not a medical or safety device. Don't rely on it to stay awake.
 - When you look down at notes, Lucid can usually still follow your eyes. When you bend right over the page they are out of view, and that time counts as unknown. A session spent mostly that way gets a "Productivity only" score.
-- The thresholds were checked against a rendered 3D head with five eyelid shapes and a few portraits, not a range of people. With very low eyelids, Lucid may miss a real closure while your head is tilted.
+- The thresholds were checked on footage of a few people, not a wide range, and mostly in good light. When it is unsure, Lucid stays quiet, so it may miss a real closure in dim or grainy light, or while your head is tilted.
 - "Head position" is an estimate from the face alone. It does not measure your back.
 - macOS has no public way for an app to read the current Focus. The panel therefore appears during a Focus unless you choose "Mute until session ends".
 - During active study the display stays on. Otherwise ten minutes on paper would lock your Mac and pause the session. After 45 minutes with no input and no face in view, Lucid lets the Mac sleep. Pausing lets it sleep as usual, and locking the Mac yourself always pauses.
@@ -83,7 +83,7 @@ Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `hist
 Every push runs the unit tests, including the worked example that scores 81, and then these checks on GitHub's Macs. The packaged app is checked on macOS 26, and the rest on 26 and 27.
 
 - The packaged app starts, loads its bundled model with the network cut off, and calibrates.
-- With the window minimized, the real face model watches a rendered face at 9 to 10 frames per second. It notices the one long closure, and ignores blinks, a glance down and an empty chair.
+- With the window minimized, the real face model watches footage of a real person at 9 to 10 frames per second. It notices the one long closure, and ignores blinks, six seconds of looking down, an empty chair and a smile.
 - The app in front stays in front while the card shows, when "Play" is clicked, and during Orbit. It gets its keyboard back afterwards. This holds for a window and for a full-screen app.
 - The camera process ends on Pause, "Turn off" and End, and the network log shows no contact with any host.
 

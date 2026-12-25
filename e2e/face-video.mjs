@@ -1,73 +1,69 @@
-// Renders a synthetic camera feed: a 3D head that blinks, closes its eyes,
-// looks down and leaves. The end-to-end test plays it through Chromium's fake
-// camera, so the real model sees a face without anyone sitting there.
+// Builds the camera feed for the end-to-end tests from footage of a real person.
+// The tests play it through Chromium's fake camera, so the whole app, with the
+// real face model, watches a real face without anyone sitting there.
 //
 //   node e2e/face-video.mjs [output folder]
 //
-// The head is a morph-target sample from the three.js repository. It is
-// downloaded on first use, kept out of the repository and never shipped.
+// Source: "head-pose-face-detection-male.mp4" from Intel's sample-videos,
+// licensed CC BY 4.0. It is downloaded on first use, kept out of the repository
+// and never shipped. Changes: cropped, cut into the order below, and one frame
+// with shut eyes held for 2.8 seconds.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
-import { createServer } from 'vite';
 
 const root = join(import.meta.dirname, '..');
 const out = process.argv[2] ?? join(root, 'e2e/.cache');
-const video = join(out, 'face.y4m');
-export const FPS = 12;
-export const LOOP_SECONDS = 50;
-const HEAD_SHA256 = '6bfce6d0fcbb5839f5102b79733007859fef7c5df6d9eb49e2264542810b5f64';
+const video = join(out, 'face-real.y4m');
+const source = join(out, 'person.mp4');
+const COMMIT = '57978890822836f2b4743852f04f62fc511757e4';
+const SHA256 = '994ca625f091d1422b93d97a4bd67c4de1e5ed7064c9079a68cd7526c96bfd68';
+const FPS = 12;
 
 if (existsSync(video)) process.exit(0);
 mkdirSync(out, { recursive: true });
-const head = join(out, 'facecap.glb');
-if (!existsSync(head)) {
-  const { version } = JSON.parse(readFileSync(join(root, 'node_modules/three/package.json'), 'utf8'));
-  const url = `https://raw.githubusercontent.com/mrdoob/three.js/r${version.split('.')[1]}/examples/models/gltf/facecap.glb`;
+if (!existsSync(source)) {
+  const name = 'head-pose-face-detection-male.mp4';
   // curl honours proxy settings on every platform that runs this.
-  const data = execFileSync('curl', ['-sfL', url], { maxBuffer: 1e8 });
-  if (createHash('sha256').update(data).digest('hex') !== HEAD_SHA256) throw new Error('Unexpected head model');
-  writeFileSync(head, data);
+  execFileSync('curl', [
+    '-sfL', '--retry', '3', '-o', source,
+    `https://raw.githubusercontent.com/intel-iot-devkit/sample-videos/${COMMIT}/${name}`,
+  ]);
+}
+if (createHash('sha256').update(readFileSync(source)).digest('hex') !== SHA256) {
+  throw new Error(`Unexpected contents. Delete ${source} and try again.`);
 }
 
-const server = await createServer({
-  root,
-  configFile: false,
-  logLevel: 'error',
-  server: { port: 5198, watch: null, fs: { strict: false } },
-  optimizeDeps: { include: ['three'], noDiscovery: true },
-});
-await server.listen();
-const browser = await chromium.launch({
-  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
+const face = 'crop=400:300:184:20,scale=640:480:flags=bicubic';
+const wall = 'crop=160:120:600:0,scale=640:480:flags=bicubic';
+/** Plays the source from one second to another. */
+const play = (from, to, view = face) => `trim=${from}:${to},setpts=PTS-STARTPTS,${view}`;
+const hold = (at, seconds) =>
+  `trim=start_frame=${at}:end_frame=${at + 1},setpts=PTS-STARTPTS,${face},loop=${seconds * FPS - 1}:1`;
 
-const frames = join(out, 'frames');
-rmSync(frames, { recursive: true, force: true });
-mkdirSync(frames);
-const total = FPS * LOOP_SECONDS;
-const workers = 3;
-await Promise.all(
-  Array.from({ length: workers }, async (_, worker) => {
-    const page = await browser.newPage();
-    page.on('pageerror', (error) => console.error(error));
-    await page.goto(`http://localhost:5198/e2e/face.html?head=/@fs${head}`);
-    await page.waitForFunction('window.ready', undefined, { timeout: 60_000 });
-    for (let i = worker; i < total; i += workers) {
-      const data = await page.evaluate((t) => window.frameAt(t), i / FPS);
-      writeFileSync(join(frames, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(data, 'base64'));
-    }
-  }),
-);
-await browser.close();
-await server.close();
+const scenes = [
+  // Seconds 0 to 20: looking ahead, with ordinary blinks.
+  play(0, 7),
+  play(13.3, 18.8),
+  play(35.5, 43),
+  // 20 to 22.8: the one long closure.
+  hold(1173, 2.75),
+  play(47, 57),
+  // 32.8 to 39.9: a blink, and then six seconds looking down.
+  play(97.3, 104.4),
+  // 39.9 to 43: nobody there.
+  play(0, 3.1, wall),
+  play(70.5, 77.5),
+];
+const graph = [
+  `[0:v]fps=${FPS},split=${scenes.length}${scenes.map((_, i) => `[s${i}]`).join('')}`,
+  ...scenes.map((scene, i) => `[s${i}]${scene},setsar=1,fps=${FPS}[v${i}]`),
+  // Sensor noise, without which the held frame would rightly be called frozen.
+  `${scenes.map((_, i) => `[v${i}]`).join('')}concat=n=${scenes.length},noise=alls=5:allf=t[out]`,
+].join(';');
 execFileSync('ffmpeg', [
-  '-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', join(frames, '%05d.jpg'),
-  // Sensor noise, without which the feed would rightly be called frozen.
-  '-vf', 'noise=alls=5:allf=t', '-pix_fmt', 'yuv420p', video,
+  '-loglevel', 'error', '-y', '-i', source,
+  '-filter_complex', graph, '-map', '[out]', '-pix_fmt', 'yuv420p', video,
 ]);
-rmSync(frames, { recursive: true });
 console.log(video);

@@ -2,10 +2,11 @@ import { expect, it } from 'vitest';
 import { launch, panelPage, skipWaiting } from './app';
 
 /**
- * The whole pipeline with real inference: camera track, face model, detector,
- * policy and panel, while the main window is minimized. In the 50 second video
- * the eyes close once (20.0 to 22.8 s), there are ordinary blinks, a five
- * second glance down with blinks in it (33 to 38 s), and the head leaves (40 to 43 s).
+ * The whole pipeline with real inference on footage of a real person: camera
+ * track, face model, detector, policy and panel, while the main window is
+ * minimized. In the 50 second video the eyes shut once (20 to 22.8 s). The rest
+ * is ordinary blinks, six seconds of looking down (33.8 to 39.9 s), an empty
+ * chair (39.9 to 43 s) and a smile.
  */
 it('notices one long closure and nothing else, from the background', async () => {
   const { app, window, until, send, snapshot, errors, refusedLogging } = await launch({ camera: 'video' });

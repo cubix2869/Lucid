@@ -10,6 +10,6 @@
 | koffi | 3.5.1 | MIT | [Koromix/koffi](https://github.com/Koromix/koffi) |
 | Electron | 45.8.2 | MIT, with Chromium's own notices | [electron/electron](https://github.com/electron/electron) |
 
-The end-to-end tests also download a sample head from the three.js repository. It is used only to render a test video. It is not part of this repository or of the app.
+The end-to-end tests also download `head-pose-face-detection-male.mp4` from [Intel's sample-videos](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0) and cut a test feed from it. The video is not part of this repository or of the app. `tests/fixtures` holds a few hundred measurements, such as eye openness and head angle, taken from that video and from a clip by Wolfgang Langer on Pexels.
 
 Tested with Node.js 22.24 and 24, TypeScript 7.1.2, Vite 8.4.6, electron-vite 6.0.0, electron-builder 26.18.0 and Vitest 5.1.2.

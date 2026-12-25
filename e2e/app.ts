@@ -9,7 +9,7 @@ import type { PanelWindow } from '../src/main/windows';
 import type { Command, Snapshot } from '../src/shared/types';
 
 const root = join(import.meta.dirname, '..');
-export const faceVideo = join(root, 'e2e/.cache/face.y4m');
+export const faceVideo = join(root, 'e2e/.cache/face-real.y4m');
 
 /** What development builds expose to these tests. */
 export interface TestHooks {

@@ -37,7 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install chromium
       - run: which ffmpeg || brew install ffmpeg
       - run: sw_vers
       - run: npm run test:e2e
@@ -68,7 +67,6 @@ jobs:
         with:
           name: Lucid-mac-arm64
           path: release/*.dmg
-      - run: npx playwright install chromium
       - run: which ffmpeg || brew install ffmpeg
       - run: node e2e/face-video.mjs
       - name: Test the packaged app
