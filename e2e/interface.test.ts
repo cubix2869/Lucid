@@ -26,7 +26,7 @@ it('runs a session from Start to Score, with Orbit in the panel', async () => {
       window.$eval('.goal-button', (goal) => {
         const ring = goal.closest('.halo')!.getBoundingClientRect();
         const { left, right } = goal.getBoundingClientRect();
-        return { inside: left > ring.left && right < ring.right, centre: Math.round((left + right) / 2 - (ring.left + ring.right) / 2) };
+        return { inside: left > ring.left && right < ring.right, centre: Math.abs(Math.round((left + right) / 2 - (ring.left + ring.right) / 2)) };
       });
     await send({ type: 'set-goal', goal: 'Finish three least-squares problems, '.repeat(3) });
     await window.waitForSelector('.goal-button >> text=problems, Finish');
