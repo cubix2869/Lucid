@@ -6,6 +6,7 @@
 | `@mediapipe/tasks-vision` runtime | 1.5.0 | Apache 2.0 | [google-ai-edge/mediapipe](https://github.com/google-ai-edge/mediapipe) |
 | DM Sans, from `@fontsource-variable/dm-sans` | 5.3.1 | SIL OFL 1.1 | [googlefonts/dm-fonts](https://github.com/googlefonts/dm-fonts) |
 | React | 19.3.1 | MIT | [facebook/react](https://github.com/facebook/react) |
+| koffi | 3.5.1 | MIT | [Koromix/koffi](https://github.com/Koromix/koffi) |
 | Electron | 45.8.2 | MIT, with Chromium's own notices | [electron/electron](https://github.com/electron/electron) |
 
 The end-to-end tests also download a sample head from the three.js repository. It is used only to render a test video. It is not part of this repository or of the app.

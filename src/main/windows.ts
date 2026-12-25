@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
+import { preventActivation } from './nonActivating';
 import { pageUrl } from './security';
 
 const preload = (name: string): string => join(import.meta.dirname, `../preload/${name}.cjs`);
@@ -76,6 +77,7 @@ export class PanelWindow {
     // Appear on the current Space, over full-screen apps too, and never cause a
     // switch. The process type stays as it is, or the Dock icon would vanish.
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+    preventActivation(window);
     window.webContents.on('did-finish-load', () => (this.loaded = true));
     window.on('closed', () => {
       if (this.window === window) this.window = null;

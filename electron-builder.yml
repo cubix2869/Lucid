@@ -5,13 +5,18 @@ directories:
   output: release
   buildResources: build
 files:
-  # Everything the app needs is bundled into out/, so no node_modules ship.
+  # Everything is bundled into out/, except koffi with its native library.
   - out/**
   - assets/tray/**
   - LICENSE
   - licenses/**
-  - '!node_modules/**'
+  - '!node_modules/{react,react-dom,scheduler,@mediapipe,@fontsource-variable}/**'
+  - '!node_modules/koffi/{doc,vendor,lib}/**'
 asar: true
+asarUnpack:
+  - '**/*.node'
+# koffi comes with ready-made libraries, so nothing is compiled here.
+npmRebuild: false
 electronLanguages: [en]
 mac:
   category: public.app-category.productivity

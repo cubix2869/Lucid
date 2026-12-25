@@ -65,6 +65,8 @@ The camera page exists only while a session uses the camera. It reads frames fro
 
 All pages are sandboxed and isolated, are served from a private `lucid://` origin with a strict content policy, and cannot navigate elsewhere. Only the camera page can open a camera, and nothing can open a microphone. MediaPipe contains usage logging that it tries to send to Google. The content policy refuses it, and the end-to-end test checks this.
 
+The corner panel is a non-activating macOS panel. On macOS 27, Electron's own panels still bring their app forward when clicked, so [`nonActivating.ts`](src/main/nonActivating.ts) sets the missing flag through a private AppKit method. If a later macOS removes it, everything still works, but clicking the card may bring Lucid forward.
+
 Your data is in `~/Library/Application Support/Lucid`: `settings.json` and `history.json`.
 
 ## Limits
@@ -95,4 +97,4 @@ A build that other people can open needs an Apple Developer ID. In `electron-bui
 
 ## Licences
 
-Lucid is under the [MIT licence](LICENSE). It includes the MediaPipe Face Landmarker model and runtime (Apache 2.0), DM Sans (SIL Open Font License 1.1), React (MIT) and Electron (MIT). Their texts are in [`licenses/`](licenses), and [`licenses/README.md`](licenses/README.md) lists sources and versions.
+Lucid is under the [MIT licence](LICENSE). It includes the MediaPipe Face Landmarker model and runtime (Apache 2.0), DM Sans (SIL Open Font License 1.1), React (MIT), koffi (MIT) and Electron (MIT). Their texts are in [`licenses/`](licenses), and [`licenses/README.md`](licenses/README.md) lists sources and versions.

@@ -23,6 +23,8 @@ it.runIf(executablePath)('the packaged app calibrates with its bundled model', a
       '--host-resolver-rules=MAP * ~NOTFOUND',
     ],
   });
+  let complaints = '';
+  app.process().stderr?.on('data', (data) => (complaints += data));
   try {
     const window = await app.firstWindow();
     await window.click('text=Start session');
@@ -30,6 +32,8 @@ it.runIf(executablePath)('the packaged app calibrates with its bundled model', a
     await window.waitForSelector('text=Watching for long blinks', { timeout: 40_000 });
     expect(await app.evaluate(({ app: electron }) => electron.isPackaged)).toBe(true);
     expect(await window.evaluate(() => 'require' in globalThis || 'process' in globalThis)).toBe(false);
+    // The panel has been prepared by now, with the help of a native library.
+    expect(complaints).not.toMatch(/activating Lucid/);
   } finally {
     await app.close();
   }
