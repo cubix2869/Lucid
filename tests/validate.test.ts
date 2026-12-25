@@ -27,7 +27,7 @@ describe('camera messages', () => {
     t: 1,
     quality: 'ok',
     ...Object.fromEntries(
-      ['earLeft', 'earRight', 'blinkLeft', 'blinkRight', 'pitch', 'yaw', 'faceHeight', 'centerX', 'centerY'].map((k) => [k, 0.5]),
+      ['earLeft', 'earRight', 'blinkLeft', 'blinkRight', 'lookDown', 'pitch', 'yaw', 'faceHeight', 'centerX', 'centerY'].map((k) => [k, 0.5]),
     ),
   };
   it('accepts numbers and drops anything else', () => {

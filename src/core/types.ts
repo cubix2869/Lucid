@@ -9,6 +9,8 @@ export interface FaceSample {
   /** The model's blink scores, 0 to 1. */
   blinkLeft: number;
   blinkRight: number;
+  /** The model's score for a downward gaze, both eyes. High for shut eyes too. */
+  lookDown: number;
   /** Degrees. Positive pitch is chin down. */
   pitch: number;
   yaw: number;

@@ -45,6 +45,8 @@ export interface EvidenceRecord {
   episodes: Episode[];
   /** Merged stretches of valid observation, for coverage. */
   observed: Interval[];
+  /** How often the lids were seen to shut, however briefly. */
+  blinks: number;
 }
 
 interface Closure extends Interval {
@@ -70,6 +72,7 @@ export class DrowsinessDetector {
   private windowLeft: number[] = [];
   private windowRight: number[] = [];
   private windowBlink: number[] = [];
+  private windowLook: number[] = [];
   private previous: FaceSample | null = null;
   private lastTime = -Infinity;
   private lastUsable: number | null = null;
@@ -80,6 +83,7 @@ export class DrowsinessDetector {
   private mustReopen = true;
   private openSince: number | null = null;
   private closure: Closure | null = null;
+  private blinking = false;
   private slowForStandard: Interval[] = [];
   private slowForQuiet: Interval[] = [];
   private lastSlow: Interval | null = null;
@@ -93,7 +97,7 @@ export class DrowsinessDetector {
   /** Pass the same record to a new detector to continue after recalibration. */
   constructor(
     private readonly baseline: Baseline,
-    record: EvidenceRecord = { episodes: [], observed: [] },
+    private readonly record: EvidenceRecord = { episodes: [], observed: [], blinks: 0 },
   ) {
     this.episodes = record.episodes;
     this.observed = record.observed;
@@ -195,6 +199,7 @@ export class DrowsinessDetector {
       this.windowLeft = [];
       this.windowRight = [];
       this.windowBlink = [];
+      this.windowLook = [];
       return { ...reading, reason };
     };
 
@@ -225,6 +230,8 @@ export class DrowsinessDetector {
     const maxDown = this.writing ? quality.writingMaxPitchDown : quality.maxPitchDown;
     if (reading.pitchDown > maxDown || reading.pitchDown < -quality.maxPitchUp) return reject('angled');
 
+    this.countBlink(s);
+
     const push = (window: number[], value: number): number => {
       window.push(value);
       if (window.length > eye.medianWindow) window.shift();
@@ -234,12 +241,15 @@ export class DrowsinessDetector {
     reading.ratioRight = push(this.windowRight, s.earRight / baseline.earRight);
 
     const blink = push(this.windowBlink, (s.blinkLeft + s.blinkRight) / 2);
+    const lookDown = push(this.windowLook, s.lookDown);
 
     // Lowered lids without the model's agreement are most likely a glance down.
     const widest = Math.max(reading.ratioLeft, reading.ratioRight);
     const lidsLow = widest < (this.closure ? eye.openAbove : eye.closeBelow);
     const gap = blink - widest;
-    if (lidsLow && gap < (this.closure ? eye.shut.hold : eye.shut.start)) {
+    const shut = reading.pitchDown <= eye.shutLevel.maxPitch ? eye.shutLevel : eye.shut;
+    const looksShut = gap >= (this.closure ? shut.hold : shut.start) && lookDown >= eye.shutMinLookDown;
+    if (lidsLow && !looksShut) {
       // A closure survives a flicker as unknown time, but no longer than maxGapMs.
       const clearlyOpen =
         !this.closure && gap <= eye.lowered.below && reading.pitchDown <= eye.lowered.maxPitch;
@@ -248,6 +258,16 @@ export class DrowsinessDetector {
     }
     reading.usable = true;
     return reading;
+  }
+
+  /** Blinks last a frame or two, so this looks at frames before the median. */
+  private countBlink(s: FaceSample): void {
+    const widest = Math.max(s.earLeft / this.baseline.earLeft, s.earRight / this.baseline.earRight);
+    if (this.blinking) this.blinking = widest <= eye.openAbove;
+    else if ((s.blinkLeft + s.blinkRight) / 2 - widest >= config.score.blinks.gap) {
+      this.blinking = true;
+      this.record.blinks++;
+    }
   }
 
   private updateView(s: FaceSample): void {
@@ -414,6 +434,7 @@ export class DrowsinessDetector {
     this.windowLeft = [];
     this.windowRight = [];
     this.windowBlink = [];
+    this.windowLook = [];
   }
 
   private unsettle(): void {

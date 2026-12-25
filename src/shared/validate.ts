@@ -84,6 +84,7 @@ const measurements = [
   'earRight',
   'blinkLeft',
   'blinkRight',
+  'lookDown',
   'pitch',
   'yaw',
   'faceHeight',

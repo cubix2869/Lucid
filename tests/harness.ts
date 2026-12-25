@@ -68,14 +68,17 @@ export class Harness {
     return this;
   }
 
-  /** Time passes with the camera seeing a pose, or nothing for null. */
-  run(ms: number, pose: Partial<Pose> | null = {}): this {
+  /**
+   * Time passes with the camera seeing a pose, or nothing for null. Open eyes
+   * blink every four seconds, unless something hides that.
+   */
+  run(ms: number, pose: Partial<Pose> | null = {}, { blinks = true } = {}): this {
     const end = this.now + ms;
     while (this.now < end) {
       this.now += 100;
       const { open, inference, token } = this.camera;
       if (open && inference && pose) {
-        this.controller.cameraSample(token, poseToSample(this.now, { ...restingPose, ...pose }));
+        this.controller.cameraSample(token, poseToSample(this.now, { ...restingPose, ...(blinks && this.now % 4_000 === 0 ? closedPose : {}), ...pose }));
       }
       if (this.controller.needsTick && this.now % 200 === 0) this.controller.tick();
     }

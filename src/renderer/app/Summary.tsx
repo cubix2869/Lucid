@@ -136,7 +136,7 @@ function Working({ record, result }: { record: SessionRecord; result: ScoreResul
       <p>
         <strong>Estimated alertness</strong> is the share of usable camera time in {seconds}-second blocks without a
         detected cue. It needs at least {minObservedMs / 60_000} minutes of usable time and {minCoverage * 100}%
-        coverage. Time when Lucid couldn’t see you clearly is left out, and pauses and games never count.
+        coverage. Time when Lucid couldn’t see you or your eyes clearly is left out, and pauses and games never count.
       </p>
       <p>
         These weights are product choices, not clinical measurements. Looking alert doesn’t show that you were

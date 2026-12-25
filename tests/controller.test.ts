@@ -317,6 +317,22 @@ describe('ending', () => {
     expect(h.snap).toMatchObject({ phase: 'idle', goal: '', activeMs: 0 });
   });
 
+  it('does not call someone alert whose blinks it never saw', () => {
+    const observed = (ms: number, blinks: boolean): number => {
+      const h = new Harness().begin().run(ms, {}, { blinks }).send({ type: 'end' });
+      return h.snap.summary!.record.observedMs;
+    };
+    expect(observed(minutes(10), true)).toBeGreaterThan(minutes(9.5));
+    expect(observed(minutes(10), false)).toBe(0);
+    // A couple of minutes without a blink says nothing yet.
+    expect(observed(minutes(2.5), false)).toBeGreaterThan(minutes(2));
+  });
+
+  it('trusts the camera once it has seen a real closure', () => {
+    const h = new Harness().begin().run(5_000).longClosure().run(minutes(10), {}, { blinks: false }).send({ type: 'end' });
+    expect(h.snap.summary!.record.observedMs).toBeGreaterThan(minutes(9.5));
+  });
+
   it('works while paused and straight after starting', () => {
     const h = new Harness().begin().run(5_000).send({ type: 'pause' }).send({ type: 'end' });
     expect(h.snap.phase).toBe('reviewing');

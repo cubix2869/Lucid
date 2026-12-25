@@ -218,6 +218,7 @@ function analyze(frame: VideoFrame, t: number): void {
     earRight: NaN,
     blinkLeft: NaN,
     blinkRight: NaN,
+    lookDown: NaN,
     pitch: NaN,
     yaw: NaN,
     faceHeight: NaN,
@@ -249,15 +250,16 @@ function analyze(frame: VideoFrame, t: number): void {
     const earLeft = eyeAspectRatio(points, LEFT_EYE, width, height);
     const earRight = eyeAspectRatio(points, RIGHT_EYE, width, height);
     const angles = headAngles(matrix.data);
-    const blink = (name: string): number => shapes.find((s) => s.categoryName === name)?.score ?? 0;
+    const shape = (name: string): number => shapes.find((s) => s.categoryName === name)?.score ?? 0;
     if (earLeft !== null && earRight !== null && placed && angles) {
       sample = {
         t,
         quality: 'ok',
         earLeft,
         earRight,
-        blinkLeft: blink('eyeBlinkLeft'),
-        blinkRight: blink('eyeBlinkRight'),
+        blinkLeft: shape('eyeBlinkLeft'),
+        blinkRight: shape('eyeBlinkRight'),
+        lookDown: (shape('eyeLookDownLeft') + shape('eyeLookDownRight')) / 2,
         ...angles,
         ...placed,
       };

@@ -14,7 +14,7 @@
  *   Lucid can't tell there either, light and glasses matter more than numbers.
  *   Otherwise lower eye.shut.start, but not below 0.40. At 0.36, a long look
  *   down at a desk already passes for sleep. Keep eye.shut.hold about 0.07
- *   lower than start.
+ *   lower than start. With the head level, eye.shutLevel applies instead.
  * - Too many prompts, or too few: prompts.cooldownMs and prompts.maxPerHour.
  *
  * Change one thing at a time, and run `npm test` afterwards. It replays recorded
@@ -94,6 +94,18 @@ export const config = {
      * begin with a blink.
      */
     shut: { start: 0.43, hold: 0.36 },
+    /**
+     * People tilt the head to look down at a desk, and that is when low lids
+     * look most like shut ones. Up to maxPitch degrees down, less is enough. Of
+     * 71 people, this recognizes the shut eyes of 66 instead of 61.
+     */
+    shutLevel: { maxPitch: 3, start: 0.35, hold: 0.28 },
+    /**
+     * The model scores shut eyes as looking down, at 0.4 or more. A dark glasses
+     * frame that covers the eyes as the head sinks scores under 0.2, although
+     * it looks shut in every other way.
+     */
+    shutMinLookDown: 0.3,
     /**
      * Below this gap, low lids are clearly not shut and count as observed. In
      * between, or tilted further than maxPitch, they are unknown.
@@ -206,6 +218,13 @@ export const config = {
     blockCoverage: 0.7,
     minObservedMs: 120_000,
     minCoverage: 0.6,
+    /**
+     * Everyone blinks many times a minute. If a session of minMs shows fewer
+     * than perMinute, something such as thick glasses hides them. Then shut
+     * eyes would look open too, so its camera time counts as unknown. A blink
+     * is a frame whose gap (see eye.shut) reaches this value.
+     */
+    blinks: { gap: 0.2, perMinute: 0.5, minMs: 180_000 },
     weights: { productivity: 0.6, alertness: 0.4 },
   },
 

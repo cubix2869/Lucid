@@ -20,6 +20,7 @@ export interface Pose {
   left: number;
   right: number;
   blink: number;
+  lookDown: number;
   pitchDown: number;
   /** Fraction of the face height. */
   drop: number;
@@ -31,13 +32,14 @@ export const restingPose: Pose = {
   left: 1,
   right: 1,
   blink: 0.05,
+  lookDown: 0.3,
   pitchDown: 0,
   drop: 0,
   yaw: 0,
   quality: 'ok',
 };
 
-export const closedPose: Partial<Pose> = { left: 0.2, right: 0.2, blink: 0.75 };
+export const closedPose: Partial<Pose> = { left: 0.2, right: 0.2, blink: 0.75, lookDown: 0.8 };
 
 export function poseToSample(t: number, pose: Pose): FaceSample {
   const b = simulatedBaseline;
@@ -48,6 +50,7 @@ export function poseToSample(t: number, pose: Pose): FaceSample {
     earRight: b.earRight * pose.right,
     blinkLeft: pose.blink,
     blinkRight: pose.blink,
+    lookDown: pose.lookDown,
     pitch: b.pitch + pose.pitchDown,
     yaw: b.yaw + pose.yaw,
     faceHeight: b.faceHeight,

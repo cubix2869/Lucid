@@ -1,4 +1,5 @@
 import { config } from '../shared/config';
+import type { EvidenceRecord } from './detector';
 import type { Episode, Interval } from './types';
 
 export interface ObservationSummary {
@@ -33,6 +34,17 @@ function overlapInOrder(merged: readonly Interval[]): (start: number, end: numbe
     }
     return sum;
   };
+}
+
+/**
+ * Whether the camera never really saw this person blink. Without that, open eyes
+ * prove nothing. A confirmed episode proves that shut eyes can be seen.
+ */
+export function blinksHidden({ observed, episodes, blinks }: EvidenceRecord): boolean {
+  const { perMinute, minMs } = config.score.blinks;
+  if (episodes.some((e) => !e.invalidated)) return false;
+  const seenMs = observed.reduce((sum, i) => sum + i.end - i.start, 0);
+  return seenMs >= minMs && blinks < (perMinute * seenMs) / 60_000;
 }
 
 /**

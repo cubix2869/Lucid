@@ -1,6 +1,6 @@
 import { config } from '../shared/config';
 import { ActiveClock } from '../core/activeClock';
-import { summarizeBlocks } from '../core/blocks';
+import { blinksHidden, summarizeBlocks } from '../core/blocks';
 import { calibrationHint, Calibrator } from '../core/calibration';
 import { DrowsinessDetector, type EvidenceRecord, type Reading } from '../core/detector';
 import { EyeCheck } from '../core/eyeCheck';
@@ -374,7 +374,7 @@ export class SessionController {
       id: this.ports.newId(),
       startedAt: this.ports.wallNow(),
       clock: new ActiveClock(),
-      evidence: { episodes: [], observed: [] },
+      evidence: { episodes: [], observed: [], blinks: 0 },
       policy: new PromptPolicy(),
       baseline: null,
       detector: null,
@@ -509,7 +509,7 @@ export class SessionController {
       endedAt: this.ports.wallNow(),
       goal: this.goal,
       activeMs,
-      ...summarizeBlocks(activeMs, observed, episodes),
+      ...summarizeBlocks(activeMs, blinksHidden(session.evidence) ? [] : observed, episodes),
       cameraUsed: session.cameraUsed,
       cueTimes: real.map((e) => e.intervals[0]!.start),
       resets: session.resets,

@@ -11,6 +11,8 @@ import type { Cue, FaceSample } from '../src/core/types';
  * - looking-down: "head-pose-face-detection-male" from Intel's sample-videos
  *   (CC BY 4.0), scaled down so that the face is as small as at arm's length
  *   and more. After a blink the eyes rest on something below for six seconds.
+ * - looking-down-glasses: the same person at full size, with dark frames drawn
+ *   on. They look so far down that the frames cover the eyes.
  * - eyes-shut: a clip by Wolfgang Langer from Pexels, reordered so that it opens
  *   with open eyes. They are shut for five seconds, with the head tilted down.
  */
@@ -38,6 +40,13 @@ it('stays silent while a real person looks down for six seconds', () => {
   const { detector, cues, lidsLow } = play('looking-down');
   // The lids alone would pass for shut, for about six seconds at 10 per second.
   expect(lidsLow).toBeGreaterThan(50);
+  expect(cues).toEqual([]);
+  expect(detector.episodes).toEqual([]);
+});
+
+it('does not take glasses that cover the eyes for shut eyes', () => {
+  const { detector, cues, lidsLow } = play('looking-down-glasses');
+  expect(lidsLow).toBeGreaterThan(20);
   expect(cues).toEqual([]);
   expect(detector.episodes).toEqual([]);
 });

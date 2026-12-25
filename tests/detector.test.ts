@@ -82,6 +82,12 @@ describe('ordinary behaviour stays silent', () => {
     expect(rig.standard()).toHaveLength(1);
   });
 
+  it('needs clearer signs of shut eyes when the head is tilted down', () => {
+    const faint = { left: 0.2, right: 0.22, blink: 0.6 };
+    expect(new Rig().hold(2_300, faint).hold(3_000).standard()).toHaveLength(1);
+    expect(new Rig().hold(2_300, { ...faint, pitchDown: 8 }).hold(3_000).cues).toEqual([]);
+  });
+
   it('counts lids that are clearly not shut as observed, and unclear ones as unknown', () => {
     const observed = (blink: number): number => {
       const rig = new Rig();
