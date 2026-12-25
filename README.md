@@ -2,7 +2,7 @@
 
 A quiet study companion for macOS. Press Start, forget it is running, get one short and optional interruption if there is credible evidence that you are drifting off, and see a transparent Study Score at the end.
 
-Everything runs on your Mac. Video is measured in memory and dropped. Nothing is saved except a short summary of each session, and nothing is sent anywhere.
+Everything runs on your Mac. Video is measured in memory and dropped. Nothing is saved except your settings and a short summary of each session, and nothing is sent anywhere.
 
 ## Run it
 

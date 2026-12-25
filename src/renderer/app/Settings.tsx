@@ -141,8 +141,8 @@ export function Settings({ snapshot, onPractice }: { snapshot: Snapshot; onPract
         <summary>Privacy</summary>
         <p>
           The camera is open only during a session, a calibration or a camera test. Each picture is measured in memory
-          and dropped. Lucid never saves or sends video, face data, your goals or your scores, and it never sees your
-          screen or your typing.
+          and dropped. Lucid never saves video or face data, and never sends anything anywhere. Your goals and scores
+          stay in History on this Mac. Lucid can’t see your screen or your typing.
         </p>
       </details>
     </div>
