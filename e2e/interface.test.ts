@@ -122,7 +122,7 @@ it('shows a prompt above an open sheet, and closes the sheet for the game', asyn
     await until((s) => s.prompt?.surface === 'main');
     // It moves to the window when the sheet closes, and back.
     await window.waitForSelector('dialog .prompt');
-    await window.keyboard.press('Escape');
+    await window.click('dialog[open] [aria-label=Close]', { timeout: 2_000 });
     await window.waitForSelector('.app > .prompt-corner .prompt');
     await window.click('[aria-label=History]');
     await window.click('dialog .prompt >> text=Play', { timeout: 2_000 });

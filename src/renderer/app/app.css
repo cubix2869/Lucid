@@ -502,6 +502,12 @@ body {
   animation: arrive 320ms var(--ease);
 }
 
+/* Leaves the sheet's Close button free. */
+.sheet .prompt-corner {
+  top: auto;
+  bottom: 16px;
+}
+
 @keyframes arrive {
   from {
     opacity: 0;
